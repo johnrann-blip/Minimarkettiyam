@@ -310,7 +310,7 @@ function renderPaymentDetails(){
   if(storeSettings.cardholder_name)rows.push(`<div>به نام: ${escapeHtml(storeSettings.cardholder_name)}</div>`);
   if(storeSettings.iban)rows.push(`<div>شماره شبا: ${escapeHtml(storeSettings.iban)}</div>`);
   if(storeSettings.payment_instructions)rows.push(`<div>${escapeHtml(storeSettings.payment_instructions)}</div>`);
-  box.innerHTML='<strong>اطلاعات پرداخت کارت‌به‌کارت</strong>'+rows.join('');
+  box.innerHTML='<strong>اطلاعات پرداخت کارت‌به‌کارت</strong>'+rows.join('')+'<p>پس از واریز، کد پیگیری تراکنش را در فرم ثبت رسید وارد کنید.</p>';
   box.hidden=rows.length===0;
 }
 
@@ -473,7 +473,13 @@ $('#orderForm').onsubmit=async e=>{
       window.location.assign(paymentData.redirect_url);
       return;
     }
-    $('#orderMessage').textContent=`سفارش ${data.order_code} ثبت شد. جمع کالاها: ${toman(data.subtotal_toman)}؛ هزینه ارسال: ${toman(data.shipping_toman)}؛ مبلغ نهایی: ${toman(data.total_toman)}. لطفاً مبلغ را طبق اطلاعات کارت‌به‌کارت پرداخت و رسید را برای پشتیبانی ارسال کنید.`;
+    $('#orderMessage').textContent=`سفارش ${data.order_code} ثبت شد. مبلغ نهایی: ${toman(data.total_toman)}. ابتدا مبلغ را به حساب اعلام‌شده واریز کنید، سپس کد پیگیری را در فرم ثبت رسید وارد کنید.`;
+    $('#paymentProofOrderCode').value=data.order_code;
+    $('#paymentProofPhone').value=normalizeMobile(customer.phone);
+    $('#paymentProofReference').value='';
+    $('#paymentProofNote').value='';
+    $('#paymentProofStatus').textContent='در انتظار ثبت کد پیگیری پرداخت';
+    $('#paymentProofPanel').hidden=false;
     safeStorageRemove('mm_pending_order');
     cart=[];saveCart();e.target.reset();
   }catch(error){
@@ -481,6 +487,27 @@ $('#orderForm').onsubmit=async e=>{
   }
   updateCheckout();
 };
+$('#paymentProofForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const button=$('#submitPaymentProof');
+  const status=$('#paymentProofStatus');
+  const orderCode=$('#paymentProofOrderCode').value;
+  const phone=$('#paymentProofPhone').value;
+  const body={phone,reference:$('#paymentProofReference').value,note:$('#paymentProofNote').value};
+  button.disabled=true;status.textContent='در حال ثبت اطلاعات پرداخت...';
+  try{
+    const response=await fetch('/api/orders/'+encodeURIComponent(orderCode)+'/payment-proof',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'ثبت اطلاعات پرداخت انجام نشد.');
+    status.textContent=data.message||'اطلاعات پرداخت ثبت شد و در انتظار بررسی مدیریت است.';
+    $('#paymentProofReference').disabled=true;
+    $('#paymentProofNote').disabled=true;
+    button.textContent='اطلاعات پرداخت ارسال شد';
+  }catch(error){status.textContent=error.message;button.disabled=false;}
+});
 loadCategories();loadProducts();loadAdvertising();loadCustomerFeedback();saveCart();loadStoreSettings();loadStorePolicies();
 
 (function showPaymentResult(){
