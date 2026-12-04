@@ -115,6 +115,14 @@ app.use((req, res, next) => {
   if (req.method === 'POST' && req.path === '/api/admin/uploads/product') return next();
   return express.json({ limit: '1mb' })(req, res, next);
 });
+// Enforce the preferred host before SEO routes and static files. Preserve the full path and query string.
+app.use((req, res, next) => {
+  const requestHost = String(req.headers.host || '').split(':')[0].toLowerCase();
+  if (requestHost === 'avelorashop.ir') {
+    return res.redirect(301, 'https://www.avelorashop.ir' + req.originalUrl);
+  }
+  next();
+});
 app.use(createSeoRouter({pool}));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads'), { maxAge: '7d', immutable: true }));
 app.use(express.static(path.join(__dirname, '../../frontend')));
