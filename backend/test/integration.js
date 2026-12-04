@@ -647,8 +647,6 @@ async function run() {
     proofRow.rows[0].payment_submitted_at &&
     proofRow.rows[0].payment_status==='submitted','ذخیره اطلاعات رسید برای بررسی مدیریت');
 
-  await db.query("UPDATE orders SET payment_status='unverified',payment_receipt_reference=NULL,payment_receipt_note='',payment_submitted_at=NULL WHERE id=$1",[order.id]);
-
   r = await request(`/api/admin/orders/${order.id}/status`, {
     method:'PATCH',admin:true,body:{status:'paid'}
   });
