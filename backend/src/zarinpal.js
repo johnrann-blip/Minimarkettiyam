@@ -123,6 +123,11 @@ function createZarinpalRouter({ pool, paymentRateLimit }) {
       }
 
       const order = found.rows[0];
+      if (order.payment_method !== 'zarinpal') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'روش پرداخت این سفارش کارت‌به‌کارت است و از درگاه زرین‌پال قابل پرداخت نیست.' });
+      }
+
       if (order.status === 'cancelled') {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'این سفارش لغو شده و قابل پرداخت نیست.' });
