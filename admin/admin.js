@@ -1,5 +1,9 @@
 const $ = s => document.querySelector(s);
 
+const orderStatusLabels={awaiting_payment:'در انتظار پرداخت',paid:'پرداخت تأیید شد',preparing:'در حال آماده‌سازی',shipped:'ارسال شد',completed:'تکمیل شد',cancelled:'لغو شد'};
+const paymentStatusLabels={unverified:'در انتظار بررسی',pending:'در انتظار تأیید درگاه',verified:'پرداخت تأییدشده',failed:'پرداخت ناموفق'};
+const paymentMethodLabels={zarinpal:'زرین‌پال',card_to_card:'کارت‌به‌کارت'};
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -722,15 +726,18 @@ async function orders({notify=true}={}) {
         <b>${escapeHtml(o.order_code)}</b> —
         ${escapeHtml(o.customer_name)} —
         ${escapeHtml(o.phone)}
-        <p>${escapeHtml(o.city)}، ${escapeHtml(o.address)}</p>
+        <p>زمان ثبت: ${o.created_at?new Date(o.created_at).toLocaleString('fa-IR'):'نامشخص'}</p>
+        <p>نشانی: ${escapeHtml([o.province,o.city,o.address,o.postal_code?'کد پستی '+o.postal_code:''].filter(Boolean).join('، '))}</p>
+        <p>روش ارسال: ${o.delivery_method==='local'?'داخل شهر':'ارسال به شهرهای دیگر'}</p>
         <p>جمع کالاها: ${Number(o.subtotal_toman).toLocaleString('fa-IR')} تومان</p>
         <p>هزینه ارسال: ${Number(o.shipping_toman).toLocaleString('fa-IR')} تومان</p>
         <p><b>مبلغ نهایی: ${Number(o.total_toman).toLocaleString('fa-IR')} تومان</b></p>
-        <p>وضعیت سفارش: ${escapeHtml(o.status)} | پرداخت: ${escapeHtml(o.payment_status || 'نامشخص')}</p>
+        <p>وضعیت سفارش: <b>${escapeHtml(orderStatusLabels[o.status]||o.status)}</b> | وضعیت پرداخت: ${escapeHtml(paymentStatusLabels[o.payment_status]||o.payment_status||'نامشخص')}</p>
         <p>نوع مشتری: ${o.customer_id ? 'عضو AVELORA' : 'مهمان'} | تخفیف ثبت‌شده: ${Number(o.membership_discount_toman||0).toLocaleString('fa-IR')} تومان</p>
-        <p>روش پرداخت: ${escapeHtml(o.payment_method || 'نامشخص')} | کد پیگیری: ${escapeHtml(o.payment_reference || 'ثبت نشده')}</p>
+        <p>روش پرداخت: ${escapeHtml(paymentMethodLabels[o.payment_method]||o.payment_method||'نامشخص')} | کد پیگیری: ${escapeHtml(o.payment_reference || 'ثبت نشده')}</p>
+        ${o.customer_note?`<p>یادداشت مشتری: ${escapeHtml(o.customer_note)}</p>`:''}
         <p class="muted">${(o.items || []).map(i =>
-          `${escapeHtml(i.name)}${i.color_name ? ' — رنگ ' + escapeHtml(i.color_name) : ''} × ${escapeHtml(i.quantity)}`
+          `${escapeHtml(i.name)}${i.color_name ? ' — رنگ ' + escapeHtml(i.color_name) : ''} × ${escapeHtml(i.quantity)} (${Number(i.unit_price_toman||0).toLocaleString('fa-IR')} تومان)`
         ).join('، ')}</p>
         <select id="s${escapeHtml(o.id)}">
           <option value="awaiting_payment" ${o.status === 'awaiting_payment' ? 'selected' : ''}>در انتظار پرداخت</option>
