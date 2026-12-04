@@ -577,6 +577,10 @@ async function run() {
   memberOrderCode=r.data.order_code;
 
 
+  const rejectedGatewayKey=crypto.randomUUID();
+  r=await request('/api/orders',{method:'POST',headers:{'Idempotency-Key':rejectedGatewayKey},body:{...orderPayload,payment_method:'zarinpal'}});
+  assert(r.status===400,'رد انتخاب زرین‌پال وقتی درگاه فعال نیست');
+
   const orderKey = crypto.randomUUID();
   const concurrentOrders = await Promise.all([
     request('/api/orders', {
@@ -625,6 +629,7 @@ async function run() {
 
   const order = r.data.find(x => x.order_code === orderCode);
   assert(!!order, 'یافتن سفارش آزمایشی');
+  assert(order.payment_method==='card_to_card','ثبت روش پرداخت انتخاب‌شده در پنل مدیریت');
 
   // Simulate an order with a pending ZarinPal authority: admin UI must not bypass gateway verification.
   await db.query("UPDATE orders SET payment_method='zarinpal',payment_provider='zarinpal',payment_status='pending',payment_authority='TESTAUTHORITY1234567890' WHERE id=$1", [order.id]);
