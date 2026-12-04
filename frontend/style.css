@@ -1015,3 +1015,9 @@ main#products{max-width:1500px;margin:0 auto 90px;padding:0 clamp(14px,4vw,58px)
 }
 .category-entry:before{background:color-mix(in srgb,var(--theme-accent,#c9a66b) 12%,transparent)}
 .product:before{background:linear-gradient(90deg,transparent,var(--theme-accent,#c9a66b),transparent)}
+
+
+/* Official AVELORA brand artwork — original approved composition, no redesign */
+.brand-image-link{display:flex;align-items:center;justify-content:center;line-height:0;flex:0 0 auto}
+.brand-image{display:block;width:126px;height:auto;max-height:72px;object-fit:contain;object-position:center}
+@media(max-width:640px){.brand-image{width:104px;max-height:62px}}
