@@ -654,7 +654,7 @@ async function run() {
   });
   assert(r.status===200 && r.data.status==='paid','تأیید پرداخت کارت‌به‌کارت پس از ثبت رسید');
 
-  await db.query("UPDATE orders SET status='awaiting_payment',payment_status='unverified',payment_verified_at=NULL WHERE id=$1",[order.id]);
+  await db.query("UPDATE orders SET status='awaiting_payment',payment_status='unverified',payment_verified_at=NULL,payment_receipt_reference=NULL,payment_receipt_note='',payment_submitted_at=NULL WHERE id=$1",[order.id]);
 
   // Simulate an order with a pending ZarinPal authority: admin UI must not bypass gateway verification.
   await db.query("UPDATE orders SET payment_method='zarinpal',payment_provider='zarinpal',payment_status='pending',payment_authority='TESTAUTHORITY1234567890' WHERE id=$1", [order.id]);
