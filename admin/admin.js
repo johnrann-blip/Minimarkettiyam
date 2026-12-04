@@ -28,6 +28,25 @@ function message(text) {
   $('#msg').textContent = text;
 }
 
+let knownOrderCodes = null;
+let orderPollTimer = null;
+function stopOrderPolling(){if(orderPollTimer){clearInterval(orderPollTimer);orderPollTimer=null;}}
+function startOrderPolling(){
+  stopOrderPolling();
+  orderPollTimer=setInterval(()=>{
+    if(document.visibilityState==='visible' && !$('#adminWorkspace').hidden)orders({notify:true});
+  },30000);
+}
+function announceNewOrders(rows){
+  if(!rows.length)return;
+  const notice=$('#orderNotice');
+  if(notice)notice.textContent=`${rows.length.toLocaleString('fa-IR')} سفارش جدید ثبت شده است: ${rows.map(x=>x.order_code).join('، ')}. فهرست سفارش‌ها به‌روز شد.`;
+  const first=rows[0];
+  if('Notification' in window && Notification.permission==='granted'){
+    try{new Notification('سفارش جدید AVELORA',{body:`سفارش ${first.order_code} از ${first.customer_name||'مشتری'} ثبت شد.`});}catch{}
+  }
+}
+
 async function categories() {
   try {
     const data = await fetch('/api/categories').then(r => r.json());
@@ -177,12 +196,13 @@ async function loadAdminWorkspace(admin) {
   message('ورود موفق بود؛ در حال دریافت اطلاعات مجاز...');
   const tasks = [];
   if (productAccess) tasks.push(categories(), products());
-  if (orderAccess) tasks.push(orders());
+  if (orderAccess) tasks.push(orders({notify:false}));
   if (customerAccess) tasks.push(customers());
   if (settingsAccess) tasks.push(loadStoreSettings());
   if (owner) tasks.push(loadManagers(), advertisingSummary());
   if (auditAccess) tasks.push(loadAudit(owner));
   await Promise.all(tasks);
+  if(orderAccess)startOrderPolling();
 }
 
 async function advertisingSummary() {
@@ -201,6 +221,7 @@ async function checkAdminSession() {
     if (!data.admin) throw new Error('نشست مدیریت معتبر نیست.');
     await loadAdminWorkspace(data.admin);
   } catch {
+    stopOrderPolling();
     $('#adminWorkspace').hidden = true;
     $('#loginPanel').hidden = false;
     await refreshSetupStatus();
@@ -680,10 +701,20 @@ async function customers() {
   } catch(error) { $('#customers').textContent=error.message; }
 }
 
-async function orders() {
+async function orders({notify=true}={}) {
   try {
     const data = await request('/api/admin/orders');
     if (!Array.isArray(data)) throw new Error('پاسخ سفارش‌ها معتبر نیست.');
+    const currentCodes=new Set(data.map(o=>String(o.order_code)));
+    if(knownOrderCodes===null)knownOrderCodes=currentCodes;
+    else{
+      const fresh=data.filter(o=>!knownOrderCodes.has(String(o.order_code)));
+      if(notify)announceNewOrders(fresh);
+      currentCodes.forEach(code=>knownOrderCodes.add(code));
+    }
+    const awaiting=data.filter(o=>o.status==='awaiting_payment').length;
+    const notice=$('#orderNotice');
+    if(notice && !notice.textContent.includes('سفارش جدید ثبت شده'))notice.textContent=`${awaiting.toLocaleString('fa-IR')} سفارش در انتظار پرداخت یا بررسی است. بررسی خودکار هر ۳۰ ثانیه انجام می‌شود.`;
     dashboardData.orders=data;renderDashboard();
 
     $('#orders').innerHTML = data.map(o => `
