@@ -828,6 +828,35 @@ app.get('/api/admin/customers', adminAuth.requireAdmin, async (_req,res) => {
   }
 });
 
+app.post('/api/orders/:orderCode/payment-proof', orderRateLimit, async (req,res) => {
+  const orderCode=String(req.params.orderCode||'').trim();
+  const phone=normalizeIranMobile(req.body?.phone||'');
+  const reference=String(req.body?.reference||'').trim().replace(/\\s+/g,' ').slice(0,100);
+  const note=String(req.body?.note||'').trim().slice(0,500);
+  if(!/^[A-Za-z0-9_-]{8,40}$/.test(orderCode)||!phone||reference.length<4){
+    return res.status(400).json({error:'شماره سفارش، موبایل و کد پیگیری معتبر را وارد کنید.'});
+  }
+  try{
+    const result=await pool.query(
+      `UPDATE orders
+       SET payment_receipt_reference=$1,payment_receipt_note=$2,
+           payment_submitted_at=NOW(),payment_status='submitted',updated_at=NOW()
+       WHERE order_code=$3 AND phone=$4 AND payment_method='card_to_card'
+         AND status='awaiting_payment' AND payment_status<>'verified'
+         AND (payment_expires_at IS NULL OR payment_expires_at>NOW())
+       RETURNING order_code,payment_status,payment_submitted_at`,
+      [reference,note,orderCode,phone]
+    );
+    if(!result.rowCount){
+      return res.status(409).json({error:'سفارش قابل ثبت رسید نیست؛ شماره سفارش، موبایل یا مهلت پرداخت را بررسی کنید.'});
+    }
+    return res.json({success:true,message:'اطلاعات پرداخت ثبت شد و پس از بررسی مدیریت نتیجه اعلام می‌شود.',...result.rows[0]});
+  }catch(error){
+    console.error('Card transfer proof submission failed:',error&&error.message?error.message:error);
+    return res.status(503).json({error:'ثبت اطلاعات پرداخت موقتاً انجام نشد. کمی بعد دوباره تلاش کنید.'});
+  }
+});
+
 app.get('/api/admin/orders', adminAuth.requireAdmin, async (_req,res) => {
   try {
     const r = await pool.query(`SELECT o.*, COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman,'color_id',i.color_id,'color_name',i.color_name)) FILTER (WHERE i.id IS NOT NULL),'[]') items
@@ -886,7 +915,11 @@ app.patch('/api/admin/orders/:id/status', adminAuth.requireAdmin, async (req,res
         throw new Error('پرداخت زرین‌پال فقط پس از تأیید مستقیم درگاه قابل نهایی‌شدن است.');
       }
       if (payment.payment_status === 'verified') {
-        throw new Error('وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.');
+        throw new Error('وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.',
+      'ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.');
+      }
+      if (payment.payment_method === 'card_to_card' && payment.payment_status !== 'submitted') {
+        throw new Error('ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.');
       }
       await client.query(
         "UPDATE orders SET status='paid',payment_status='verified',payment_verified_at=NOW(),updated_at=NOW() WHERE id=$1",
