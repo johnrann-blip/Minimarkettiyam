@@ -48,7 +48,22 @@
 <div id="checkoutSummary" class="hint" aria-live="polite">در حال دریافت تعرفه ارسال و وضعیت پرداخت...</div>
 <div id="paymentDetails" class="hint" hidden></div>
 <button id="submitOrder" class="primary" type="submit" disabled>ثبت سفارش</button><p id="orderMessage" role="status"></p>
-</form></aside><div id="scrim" class="scrim hidden"></div>
+</form>
+<section id="paymentProofPanel" class="payment-proof-panel hint" hidden aria-labelledby="paymentProofTitle">
+  <h3 id="paymentProofTitle">ثبت رسید کارت‌به‌کارت</h3>
+  <p>پس از واریز مبلغ سفارش، کد پیگیری درج‌شده در رسید بانکی را وارد کنید. مدیریت پس از تطبیق واریز، پرداخت را تأیید می‌کند.</p>
+  <form id="paymentProofForm">
+    <input id="paymentProofOrderCode" name="order_code" type="hidden">
+    <input id="paymentProofPhone" name="phone" type="hidden">
+    <label for="paymentProofReference">کد پیگیری تراکنش</label>
+    <input id="paymentProofReference" name="reference" maxlength="100" minlength="4" autocomplete="off" required placeholder="کد پیگیری درج‌شده در رسید">
+    <label for="paymentProofNote">توضیحات (اختیاری)</label>
+    <textarea id="paymentProofNote" name="note" maxlength="500" rows="2" placeholder="نام صاحب حساب یا توضیح تکمیلی"></textarea>
+    <button id="submitPaymentProof" class="primary" type="submit">ارسال اطلاعات پرداخت</button>
+    <p id="paymentProofStatus" role="status" aria-live="polite"></p>
+  </form>
+</section>
+</aside><div id="scrim" class="scrim hidden"></div>
 <nav class="mobile-bottom-nav" aria-label="دسترسی سریع"><a href="/" class="active"><span>⌂</span>خانه</a><a href="#products"><span>▦</span>دسته‌بندی</a><button type="button" id="mobileCart"><span>🛒</span>سبد خرید</button><a href="#contact"><span>♡</span>پشتیبانی</a></nav>
 <footer class="site-footer" id="contact">
 <section class="customer-feedback" id="customer-feedback" aria-labelledby="customerFeedbackTitle">
