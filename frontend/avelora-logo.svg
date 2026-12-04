@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 760" role="img" aria-labelledby="title desc">
+<title id="title">AVELORA</title><desc id="desc">لوگوی رسمی AVELORA با نشان A طلایی روی زمینه مشکی</desc>
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0bd"/><stop offset=".3" stop-color="#d9a84e"/><stop offset=".6" stop-color="#fff0b0"/><stop offset="1" stop-color="#9d641e"/></linearGradient><radialGradient id="bg"><stop stop-color="#17130e"/><stop offset="1" stop-color="#030303"/></radialGradient></defs>
+<rect width="760" height="760" rx="30" fill="url(#bg)"/>
+<circle cx="380" cy="350" r="300" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<path d="M205 490 365 170q10-20 20 0l170 320h-68L380 295 274 490Z" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linejoin="round"/>
+<path d="M140 450c110 80 220-50 340-105 52-24 95-28 140-13-70-62-140-64-210-27-105 55-190 160-270 145Z" fill="url(#gold)" stroke="#fff0bc" stroke-width="3"/>
+<text x="380" y="590" text-anchor="middle" fill="url(#gold)" font-family="Georgia,serif" font-size="66" letter-spacing="18">AVELORA</text>
+<path d="M205 630h150m50 0h150" stroke="url(#gold)" stroke-width="2"/><path d="m380 614 12 16-12 16-12-16Z" fill="url(#gold)"/>
+</svg>
