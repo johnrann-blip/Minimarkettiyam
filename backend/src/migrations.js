@@ -115,7 +115,8 @@ async function runApplicationMigrations(pool) {
     '011_product_gallery_color_inventory.sql',
     '012_store_theme_builder.sql',
     '013_unique_advertising_impressions.sql',
-    '014_unpaid_order_expiry.sql'
+    '014_unpaid_order_expiry.sql',
+    '015_card_transfer_proof.sql'
   ];
 
   try {
