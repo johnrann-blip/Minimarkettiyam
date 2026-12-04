@@ -831,7 +831,7 @@ app.get('/api/admin/customers', adminAuth.requireAdmin, async (_req,res) => {
 app.post('/api/orders/:orderCode/payment-proof', orderRateLimit, async (req,res) => {
   const orderCode=String(req.params.orderCode||'').trim();
   const phone=normalizeIranMobile(req.body?.phone||'');
-  const reference=String(req.body?.reference||'').trim().replace(/\\s+/g,' ').slice(0,100);
+  const reference=String(req.body?.reference||'').trim().replace(/\s+/g,' ').slice(0,100);
   const note=String(req.body?.note||'').trim().slice(0,500);
   if(!/^[A-Za-z0-9_-]{8,40}$/.test(orderCode)||!phone||reference.length<4){
     return res.status(400).json({error:'شماره سفارش، موبایل و کد پیگیری معتبر را وارد کنید.'});
