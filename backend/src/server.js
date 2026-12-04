@@ -576,6 +576,7 @@ function normalizeIranMobile(value) {
 
 app.post('/api/orders', orderRateLimit, async (req, res) => {
   const { customer, items, delivery_method, note } = req.body || {};
+  const paymentMethod = String(req.body?.payment_method || (getConfig().ready ? 'zarinpal' : 'card_to_card')).trim();
   const idempotencyKey = String(req.get('Idempotency-Key') || '').trim();
 
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(idempotencyKey)) {
@@ -620,6 +621,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
     customer: {name,phone,city,province,address,postal},
     items: [...quantities.values()].map(x=>[x.id,x.colorId,x.qty]).sort((a,b)=>a[0]-b[0]||Number(a[1]||0)-Number(b[1]||0)),
     delivery_method,
+    payment_method: paymentMethod,
     note: customerNote
   };
   const requestHash = crypto.createHash('sha256')
@@ -671,8 +673,14 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
     if (!settingsResult.rowCount) throw new Error('تنظیمات فروشگاه کامل نیست.');
 
     const settings = settingsResult.rows[0];
-    if (!settings.payment_enabled && !getConfig().ready) {
-      throw new Error('هیچ روش پرداختی برای فروشگاه فعال نیست.');
+    if (!['card_to_card','zarinpal'].includes(paymentMethod)) {
+      throw new Error('روش پرداخت انتخاب‌شده معتبر نیست.');
+    }
+    if (paymentMethod === 'card_to_card' && settings.payment_enabled !== true) {
+      throw new Error('پرداخت کارت‌به‌کارت توسط مدیر فعال نشده است.');
+    }
+    if (paymentMethod === 'zarinpal' && getConfig().ready !== true) {
+      throw new Error('درگاه زرین‌پال در حال حاضر فعال نیست.');
     }
 
     const shippingRaw = delivery_method === 'local'
@@ -728,11 +736,11 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
     const code = orderCode();
     const inserted = await client.query(
       `INSERT INTO orders
-       (order_code,customer_id,customer_name,phone,city,province,address,postal_code,delivery_method,
+       (order_code,customer_id,customer_name,phone,city,province,address,postal_code,delivery_method,payment_method,
         subtotal_toman,shipping_toman,total_toman,customer_note,membership_discount_toman,membership_discount_percent,idempotency_key,request_hash)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING id,order_code,total_toman,status`,
-      [code,customerId,name,phone,city,province,address,postal,delivery_method,
+      [code,customerId,name,phone,city,province,address,postal,delivery_method,paymentMethod,
        subtotal,shipping,total,customerNote,0,0,idempotencyKey,requestHash]
     );
 
@@ -761,6 +769,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
       shipping_toman:shipping,
       total_toman:Number(order.total_toman),
       status:order.status,
+      payment_method:paymentMethod,
       message:'سفارش ثبت شد. جمع کالاها و هزینه ارسال در مبلغ نهایی محاسبه شده است.'
     });
   } catch (e) {
@@ -788,6 +797,9 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
       'تنظیمات فروشگاه کامل نیست.',
       'پرداخت فروشگاه هنوز توسط مدیر فعال نشده است.',
       'هیچ روش پرداختی برای فروشگاه فعال نیست.',
+      'روش پرداخت انتخاب‌شده معتبر نیست.',
+      'پرداخت کارت‌به‌کارت توسط مدیر فعال نشده است.',
+      'درگاه زرین‌پال در حال حاضر فعال نیست.',
       'تعرفه روش ارسال انتخاب‌شده هنوز توسط مدیر تعیین نشده است.',
       'تعرفه ارسال معتبر نیست.'
     ];
