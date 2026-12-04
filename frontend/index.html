@@ -44,6 +44,7 @@
 <textarea name="address" placeholder="نشانی کامل" required></textarea><input name="postal_code" inputmode="numeric" autocomplete="postal-code" maxlength="10" pattern="[0-9۰-۹٠-٩]{10}" placeholder="کد پستی ۱۰ رقمی (اختیاری)">
 <select name="delivery_method"><option value="nationwide">ارسال به شهرهای دیگر</option><option value="local">ارسال داخل شهر</option></select>
 <textarea name="note" placeholder="توضیحات سفارش (اختیاری)"></textarea>
+<label class="checkout-payment-label" for="paymentMethod">روش پرداخت</label><select id="paymentMethod" name="payment_method" required disabled><option value="">در حال دریافت روش‌های پرداخت...</option></select>
 <div id="checkoutSummary" class="hint" aria-live="polite">در حال دریافت تعرفه ارسال و وضعیت پرداخت...</div>
 <div id="paymentDetails" class="hint" hidden></div>
 <button id="submitOrder" class="primary" type="submit" disabled>ثبت سفارش</button><p id="orderMessage" role="status"></p>
