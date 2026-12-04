@@ -915,8 +915,7 @@ app.patch('/api/admin/orders/:id/status', adminAuth.requireAdmin, async (req,res
         throw new Error('پرداخت زرین‌پال فقط پس از تأیید مستقیم درگاه قابل نهایی‌شدن است.');
       }
       if (payment.payment_status === 'verified') {
-        throw new Error('وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.',
-      'ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.');
+        throw new Error('وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.');
       }
       if (payment.payment_method === 'card_to_card' && payment.payment_status !== 'submitted') {
         throw new Error('ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.');
@@ -959,7 +958,8 @@ app.patch('/api/admin/orders/:id/status', adminAuth.requireAdmin, async (req,res
     const conflict = [
       'تغییر وضعیت از حالت فعلی مجاز نیست.',
       'پرداخت زرین‌پال فقط پس از تأیید مستقیم درگاه قابل نهایی‌شدن است.',
-      'وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.'
+      'وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.',
+      'ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.'
     ].includes(e.message);
     res.status(conflict ? 409 : 503)
       .json({error:conflict ? e.message : 'به‌روزرسانی سفارش انجام نشد.'});
