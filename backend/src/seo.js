@@ -1,6 +1,6 @@
 'use strict';
 const express = require('express');
-const SITE = 'https://avelorashop.ir';
+const SITE = 'https://www.avelorashop.ir';
 const CATEGORY_COPY = {
   'bags-accessories': {title:'کیف و اکسسوری زنانه؛ مشاهده مدل‌ها و قیمت‌ها | AVELORA',description:'برای انتخاب کیف و اکسسوری زنانه، مدل‌ها و مشخصات محصولات AVELORA را ببینید و قیمت و موجودی هر کالا را پیش از سفارش بررسی کنید.',intro:'مدل‌های کیف و اکسسوری زنانه را در ویترین AVELORA بررسی کنید؛ تصاویر، مشخصات، قیمت و وضعیت موجودی هر محصول در صفحه اختصاصی آن قرار می‌گیرد.'},
   beauty: {title:'لوازم آرایشی و محصولات زیبایی؛ مشخصات و قیمت | AVELORA',description:'محصولات آرایشی و زیبایی AVELORA را بررسی کنید؛ توضیحات، اطلاعات درج‌شده روی کالا، قیمت و موجودی را پیش از انتخاب بخوانید.',intro:'در این بخش می‌توانید محصولات آرایشی و زیبایی AVELORA را ببینید و اطلاعات ثبت‌شده، قیمت و وضعیت موجودی هر کالا را جداگانه بررسی کنید.'},
@@ -15,7 +15,7 @@ function renderPage(o){
 }
 function createSeoRouter({pool}){
  const router=express.Router();
- router.get('/robots.txt',(_req,res)=>res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://avelorashop.ir/sitemap.xml\n'));
+ router.get('/robots.txt',(_req,res)=>res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://www.avelorashop.ir/sitemap.xml\n'));
  router.get('/sitemap.xml',async(_req,res)=>{
   try{
    const [cats,items]=await Promise.all([pool.query('SELECT slug FROM categories WHERE is_active=true ORDER BY id'),pool.query('SELECT id,updated_at,image_url FROM products WHERE is_active=true ORDER BY id DESC LIMIT 50000')]);
