@@ -272,20 +272,38 @@ function selectedShipping(){
   const value=method==='local'?storeSettings.local_shipping_toman:storeSettings.nationwide_shipping_toman;
   return value===null||value===undefined||value===''?null:Number(value);
 }
+function renderPaymentMethodOptions(){
+  const select=$('#paymentMethod');
+  if(!select)return;
+  const previous=select.value;
+  const options=[];
+  if(storeSettings?.online_payment_enabled===true)options.push(['zarinpal','پرداخت آنلاین امن با زرین‌پال']);
+  if(storeSettings?.payment_enabled===true)options.push(['card_to_card','کارت‌به‌کارت و ارسال رسید به پشتیبانی']);
+  select.replaceChildren();
+  options.forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);});
+  select.disabled=options.length===0;
+  if(options.some(([value])=>value===previous))select.value=previous;
+  else if(options.length)select.value=options[0][0];
+  renderPaymentDetails();
+  updateCheckout();
+}
 function updateCheckout(){
   const summary=$('#checkoutSummary');
   const button=$('#submitOrder');
   const shipping=selectedShipping();
   const subtotal=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0);
+  const method=$('#paymentMethod')?.value;
   if(!storeSettings){summary.textContent='تنظیمات فروشگاه دریافت نشد. فعلاً امکان ثبت سفارش وجود ندارد.';button.disabled=true;return}
-  if(storeSettings.payment_enabled!==true&&storeSettings.online_payment_enabled!==true){summary.textContent='هیچ روش پرداختی برای فروشگاه فعال نیست؛ امکان ثبت سفارش فعلاً وجود ندارد.';button.disabled=true;return}
+  if(!method){summary.textContent='در حال حاضر روش پرداخت فعالی برای فروشگاه ثبت نشده است.';button.disabled=true;return}
+  if(method==='zarinpal'&&storeSettings.online_payment_enabled!==true){summary.textContent='درگاه زرین‌پال در دسترس نیست؛ روش پرداخت دیگری انتخاب کنید.';button.disabled=true;return}
+  if(method==='card_to_card'&&storeSettings.payment_enabled!==true){summary.textContent='پرداخت کارت‌به‌کارت توسط فروشگاه فعال نیست.';button.disabled=true;return}
   if(shipping===null||!Number.isSafeInteger(shipping)||shipping<0){summary.textContent='تعرفه روش ارسال انتخاب‌شده هنوز توسط مدیر تعیین نشده است.';button.disabled=true;return}
   summary.textContent=`جمع کالاها: ${toman(subtotal)} | هزینه ارسال: ${toman(shipping)} | مبلغ نهایی: ${toman(subtotal+shipping)}`;
   button.disabled=cart.length===0;
 }
 function renderPaymentDetails(){
   const box=$('#paymentDetails');
-  if(!storeSettings||storeSettings.payment_enabled!==true){box.hidden=true;box.textContent='';return}
+  if(!storeSettings||storeSettings.payment_enabled!==true||$('#paymentMethod')?.value!=='card_to_card'){box.hidden=true;box.textContent='';return}
   const rows=[];
   if(storeSettings.bank_name)rows.push(`<div>بانک: ${escapeHtml(storeSettings.bank_name)}</div>`);
   if(storeSettings.card_number)rows.push(`<div>شماره کارت: <b>${escapeHtml(storeSettings.card_number)}</b></div>`);
@@ -368,7 +386,7 @@ async function loadStoreSettings(){
     const data=await r.json();
     if(!r.ok)throw new Error(data.error||'دریافت تنظیمات فروشگاه ناموفق بود.');
     storeSettings=data;
-    renderPaymentDetails();
+    renderPaymentMethodOptions();
     renderFooterSettings(data);
   }catch(error){
     storeSettings=null;
@@ -414,6 +432,7 @@ document.getElementById('policyDialog')?.addEventListener('click',event=>{
   if(event.target===event.currentTarget)event.currentTarget.close();
 });
 $('#orderForm').elements.delivery_method.addEventListener('change',updateCheckout);
+$('#paymentMethod').addEventListener('change',()=>{renderPaymentDetails();updateCheckout();});
 $('#orderForm').onsubmit=async e=>{
   e.preventDefault();
   if(!cart.length){$('#orderMessage').textContent='سبد خرید خالی است.';return}
@@ -421,7 +440,7 @@ $('#orderForm').onsubmit=async e=>{
   if($('#submitOrder').disabled){$('#orderMessage').textContent='ابتدا تنظیمات پرداخت و ارسال فروشگاه باید تکمیل شود.';return}
   const f=new FormData(e.target);
   const customer={name:f.get('name'),phone:f.get('phone'),province:f.get('province'),city:f.get('city'),address:f.get('address'),postal_code:f.get('postal_code')};
-  const payload={customer,items:cart.map(x=>({product_id:x.product_id,color_id:x.color_id??null,quantity:x.quantity})),delivery_method:f.get('delivery_method'),note:f.get('note')};
+  const payload={customer,items:cart.map(x=>({product_id:x.product_id,color_id:x.color_id??null,quantity:x.quantity})),delivery_method:f.get('delivery_method'),payment_method:f.get('payment_method'),note:f.get('note')};
   $('#orderMessage').textContent='در حال ثبت سفارش...';
   $('#submitOrder').disabled=true;
   try{
@@ -440,7 +459,7 @@ $('#orderForm').onsubmit=async e=>{
     },body:JSON.stringify(payload)});
     const data=await r.json();
     if(!r.ok)throw new Error(data.error||'ثبت سفارش انجام نشد');
-    if(storeSettings.online_payment_enabled===true){
+    if(payload.payment_method==='zarinpal'){
       $('#orderMessage').textContent='سفارش ثبت شد؛ در حال ساخت لینک امن پرداخت زرین‌پال...';
       const paymentResponse=await fetch('/api/payments/zarinpal/request',{
         method:'POST',
@@ -454,7 +473,7 @@ $('#orderForm').onsubmit=async e=>{
       window.location.assign(paymentData.redirect_url);
       return;
     }
-    $('#orderMessage').textContent=`سفارش ${data.order_code} ثبت شد. جمع کالاها: ${toman(data.subtotal_toman)}؛ هزینه ارسال: ${toman(data.shipping_toman)}؛ مبلغ نهایی: ${toman(data.total_toman)}. لطفاً مبلغ را به حساب اعلام‌شده در بخش اطلاعات پرداخت واریز کنید.`;
+    $('#orderMessage').textContent=`سفارش ${data.order_code} ثبت شد. جمع کالاها: ${toman(data.subtotal_toman)}؛ هزینه ارسال: ${toman(data.shipping_toman)}؛ مبلغ نهایی: ${toman(data.total_toman)}. لطفاً مبلغ را طبق اطلاعات کارت‌به‌کارت پرداخت و رسید را برای پشتیبانی ارسال کنید.`;
     safeStorageRemove('mm_pending_order');
     cart=[];saveCart();e.target.reset();
   }catch(error){
