@@ -631,6 +631,24 @@ async function run() {
   assert(!!order, 'یافتن سفارش آزمایشی');
   assert(order.payment_method==='card_to_card','ثبت روش پرداخت انتخاب‌شده در پنل مدیریت');
 
+  r = await request(`/api/admin/orders/${order.id}/status`, {
+    method:'PATCH',admin:true,body:{status:'paid'}
+  });
+  assert(r.status===409,'جلوگیری از تأیید کارت‌به‌کارت پیش از ثبت رسید مشتری');
+
+  r = await request(`/api/orders/${orderCode}/payment-proof`, {
+    method:'POST',body:{phone:'09120000000',reference:'TRX-123456789',note:'رسید آزمایشی'}
+  });
+  assert(r.status===200 && r.data.payment_status==='submitted','ثبت کد پیگیری کارت‌به‌کارت مشتری');
+
+  const proofRow=await db.query('SELECT payment_receipt_reference,payment_receipt_note,payment_submitted_at,payment_status FROM orders WHERE id=$1',[order.id]);
+  assert(proofRow.rows[0].payment_receipt_reference==='TRX-123456789' &&
+    proofRow.rows[0].payment_receipt_note==='رسید آزمایشی' &&
+    proofRow.rows[0].payment_submitted_at &&
+    proofRow.rows[0].payment_status==='submitted','ذخیره اطلاعات رسید برای بررسی مدیریت');
+
+  await db.query("UPDATE orders SET payment_status='unverified',payment_receipt_reference=NULL,payment_receipt_note='',payment_submitted_at=NULL WHERE id=$1",[order.id]);
+
   // Simulate an order with a pending ZarinPal authority: admin UI must not bypass gateway verification.
   await db.query("UPDATE orders SET payment_method='zarinpal',payment_provider='zarinpal',payment_status='pending',payment_authority='TESTAUTHORITY1234567890' WHERE id=$1", [order.id]);
   r = await request(`/api/admin/orders/${order.id}/status`, {
