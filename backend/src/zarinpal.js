@@ -279,6 +279,7 @@ function createZarinpalRouter({ pool, paymentRateLimit }) {
 module.exports = {
   createZarinpalRouter,
   getConfig,
+  normalizeIranMobile,
   tomanToRial,
   validAuthority
 };
