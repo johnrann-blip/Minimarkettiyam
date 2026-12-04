@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS orders (
   total_toman BIGINT NOT NULL CHECK (total_toman >= 0),
   payment_method VARCHAR(30) NOT NULL DEFAULT 'card_to_card',
   payment_status VARCHAR(30) NOT NULL DEFAULT 'unverified',
+  payment_receipt_reference VARCHAR(100),
+  payment_receipt_note TEXT NOT NULL DEFAULT '',
+  payment_submitted_at TIMESTAMPTZ,
   payment_provider VARCHAR(30),
   payment_authority VARCHAR(80),
   payment_reference VARCHAR(100),
@@ -76,6 +79,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_payment_authority
   ON orders(payment_authority) WHERE payment_authority IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_orders_payment_provider_status
   ON orders(payment_provider, payment_status);
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status_submitted
+  ON orders(payment_status, payment_submitted_at DESC);
 
 
 CREATE TABLE IF NOT EXISTS store_settings (
