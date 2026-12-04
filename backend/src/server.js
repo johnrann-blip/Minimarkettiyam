@@ -215,6 +215,47 @@ pool.on('error', error => {
 const toman = n => Number.isSafeInteger(Number(n)) && Number(n) >= 0;
 const orderCode = () => 'MM' + Date.now().toString().slice(-9) + crypto.randomBytes(2).toString('hex').toUpperCase();
 
+async function expireUnpaidOrders() {
+  let client;
+  try {
+    client=await pool.connect();
+    await client.query('BEGIN');
+    const expired=await client.query(
+      `SELECT id FROM orders
+       WHERE status='awaiting_payment'
+         AND payment_expires_at IS NOT NULL
+         AND payment_expires_at<=NOW()
+         AND payment_status<>'verified'
+       ORDER BY payment_expires_at
+       LIMIT 50 FOR UPDATE SKIP LOCKED`
+    );
+    for(const order of expired.rows){
+      const items=await client.query(
+        'SELECT product_id,quantity,color_id FROM order_items WHERE order_id=$1',
+        [order.id]
+      );
+      for(const item of items.rows){
+        if(!item.product_id)continue;
+        if(item.color_id){
+          await client.query('UPDATE product_colors SET stock=stock+$1,updated_at=NOW() WHERE id=$2',[item.quantity,item.color_id]);
+          await client.query('UPDATE products SET stock=(SELECT COALESCE(SUM(stock),0) FROM product_colors WHERE product_id=$1 AND is_active=true),updated_at=NOW() WHERE id=$1',[item.product_id]);
+        }else{
+          await client.query('UPDATE products SET stock=stock+$1,updated_at=NOW() WHERE id=$2',[item.quantity,item.product_id]);
+        }
+      }
+      await client.query(
+        "UPDATE orders SET status='cancelled',updated_at=NOW() WHERE id=$1 AND status='awaiting_payment'",
+        [order.id]
+      );
+    }
+    await client.query('COMMIT');
+    if(expired.rowCount)console.log('AVELORA expired unpaid orders:',expired.rowCount);
+  }catch(error){
+    if(client)await client.query('ROLLBACK').catch(()=>{});
+    console.error('AVELORA unpaid order expiry failed:',error.message);
+  }finally{client?.release()}
+}
+
 app.get('/api/health', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ status: 'ok', service: 'minimarkettiyam-store' }); }
   catch { res.status(503).json({ status: 'database_unavailable' }); }
@@ -228,7 +269,7 @@ app.get('/api/products', async (req, res) => {
     const values = [visitorKey(req) || ''];
     let where = 'p.is_active=true';
     if (req.query.category) { values.push(String(req.query.category)); where += ' AND c.slug=$' + values.length; }
-    if (req.query.q) { values.push('%' + String(req.query.q).slice(0,80) + '%'); where += ' AND (p.name ILIKE $' + values.length + ' OR p.description ILIKE $' + values.length + ')'; }
+    if (req.query.q) { const term=String(req.query.q).slice(0,80).replace(/[\\%_]/g, '\\$&'); values.push('%' + term + '%'); where += ' AND (p.name ILIKE $' + values.length + ' OR p.description ILIKE $' + values.length + ')'; }
     const r = await pool.query(
       `SELECT p.id,p.sku,p.name,p.description,p.price_toman,p.sale_price_toman,p.cost_price_toman,p.stock,p.image_url,c.name AS category_name,c.slug AS category_slug,
               (SELECT COUNT(*)::int FROM product_likes l WHERE l.product_id=p.id) AS likes_count,
@@ -525,7 +566,7 @@ function normalizeDigits(value) {
 }
 
 function normalizeIranMobile(value) {
-  let phone = normalizeDigits(value).trim().replace(/[\\s-]/g, '');
+  let phone = normalizeDigits(value).trim().replace(/[\s-]/g, '');
 
   if (phone.startsWith('+98')) phone = '0' + phone.slice(3);
   else if (phone.startsWith('0098')) phone = '0' + phone.slice(4);
@@ -535,6 +576,7 @@ function normalizeIranMobile(value) {
 
 app.post('/api/orders', orderRateLimit, async (req, res) => {
   const { customer, items, delivery_method, note } = req.body || {};
+  const paymentMethod = String(req.body?.payment_method || (getConfig().ready ? 'zarinpal' : 'card_to_card')).trim();
   const idempotencyKey = String(req.get('Idempotency-Key') || '').trim();
 
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(idempotencyKey)) {
@@ -579,6 +621,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
     customer: {name,phone,city,province,address,postal},
     items: [...quantities.values()].map(x=>[x.id,x.colorId,x.qty]).sort((a,b)=>a[0]-b[0]||Number(a[1]||0)-Number(b[1]||0)),
     delivery_method,
+    payment_method: paymentMethod,
     note: customerNote
   };
   const requestHash = crypto.createHash('sha256')
@@ -630,8 +673,14 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
     if (!settingsResult.rowCount) throw new Error('تنظیمات فروشگاه کامل نیست.');
 
     const settings = settingsResult.rows[0];
-    if (!settings.payment_enabled && !getConfig().ready) {
-      throw new Error('هیچ روش پرداختی برای فروشگاه فعال نیست.');
+    if (!['card_to_card','zarinpal'].includes(paymentMethod)) {
+      throw new Error('روش پرداخت انتخاب‌شده معتبر نیست.');
+    }
+    if (paymentMethod === 'card_to_card' && settings.payment_enabled !== true) {
+      throw new Error('پرداخت کارت‌به‌کارت توسط مدیر فعال نشده است.');
+    }
+    if (paymentMethod === 'zarinpal' && getConfig().ready !== true) {
+      throw new Error('درگاه زرین‌پال در حال حاضر فعال نیست.');
     }
 
     const shippingRaw = delivery_method === 'local'
@@ -687,11 +736,11 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
     const code = orderCode();
     const inserted = await client.query(
       `INSERT INTO orders
-       (order_code,customer_id,customer_name,phone,city,province,address,postal_code,delivery_method,
+       (order_code,customer_id,customer_name,phone,city,province,address,postal_code,delivery_method,payment_method,
         subtotal_toman,shipping_toman,total_toman,customer_note,membership_discount_toman,membership_discount_percent,idempotency_key,request_hash)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING id,order_code,total_toman,status`,
-      [code,customerId,name,phone,city,province,address,postal,delivery_method,
+      [code,customerId,name,phone,city,province,address,postal,delivery_method,paymentMethod,
        subtotal,shipping,total,customerNote,0,0,idempotencyKey,requestHash]
     );
 
@@ -720,6 +769,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
       shipping_toman:shipping,
       total_toman:Number(order.total_toman),
       status:order.status,
+      payment_method:paymentMethod,
       message:'سفارش ثبت شد. جمع کالاها و هزینه ارسال در مبلغ نهایی محاسبه شده است.'
     });
   } catch (e) {
@@ -747,6 +797,9 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
       'تنظیمات فروشگاه کامل نیست.',
       'پرداخت فروشگاه هنوز توسط مدیر فعال نشده است.',
       'هیچ روش پرداختی برای فروشگاه فعال نیست.',
+      'روش پرداخت انتخاب‌شده معتبر نیست.',
+      'پرداخت کارت‌به‌کارت توسط مدیر فعال نشده است.',
+      'درگاه زرین‌پال در حال حاضر فعال نیست.',
       'تعرفه روش ارسال انتخاب‌شده هنوز توسط مدیر تعیین نشده است.',
       'تعرفه ارسال معتبر نیست.'
     ];
@@ -772,6 +825,35 @@ app.get('/api/admin/customers', adminAuth.requireAdmin, async (_req,res) => {
     res.json(result.rows);
   } catch {
     res.status(500).json({error:'دریافت فهرست مشتریان انجام نشد.'});
+  }
+});
+
+app.post('/api/orders/:orderCode/payment-proof', orderRateLimit, async (req,res) => {
+  const orderCode=String(req.params.orderCode||'').trim();
+  const phone=normalizeIranMobile(req.body?.phone||'');
+  const reference=String(req.body?.reference||'').trim().replace(/\s+/g,' ').slice(0,100);
+  const note=String(req.body?.note||'').trim().slice(0,500);
+  if(!/^[A-Za-z0-9_-]{8,40}$/.test(orderCode)||!phone||reference.length<4){
+    return res.status(400).json({error:'شماره سفارش، موبایل و کد پیگیری معتبر را وارد کنید.'});
+  }
+  try{
+    const result=await pool.query(
+      `UPDATE orders
+       SET payment_receipt_reference=$1,payment_receipt_note=$2,
+           payment_submitted_at=NOW(),payment_status='submitted',updated_at=NOW()
+       WHERE order_code=$3 AND phone=$4 AND payment_method='card_to_card'
+         AND status='awaiting_payment' AND payment_status<>'verified'
+         AND (payment_expires_at IS NULL OR payment_expires_at>NOW())
+       RETURNING order_code,payment_status,payment_submitted_at`,
+      [reference,note,orderCode,phone]
+    );
+    if(!result.rowCount){
+      return res.status(409).json({error:'سفارش قابل ثبت رسید نیست؛ شماره سفارش، موبایل یا مهلت پرداخت را بررسی کنید.'});
+    }
+    return res.json({success:true,message:'اطلاعات پرداخت ثبت شد و پس از بررسی مدیریت نتیجه اعلام می‌شود.',...result.rows[0]});
+  }catch(error){
+    console.error('Card transfer proof submission failed:',error&&error.message?error.message:error);
+    return res.status(503).json({error:'ثبت اطلاعات پرداخت موقتاً انجام نشد. کمی بعد دوباره تلاش کنید.'});
   }
 });
 
@@ -835,6 +917,9 @@ app.patch('/api/admin/orders/:id/status', adminAuth.requireAdmin, async (req,res
       if (payment.payment_status === 'verified') {
         throw new Error('وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.');
       }
+      if (payment.payment_method === 'card_to_card' && payment.payment_status !== 'submitted') {
+        throw new Error('ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.');
+      }
       await client.query(
         "UPDATE orders SET status='paid',payment_status='verified',payment_verified_at=NOW(),updated_at=NOW() WHERE id=$1",
         [id]
@@ -873,7 +958,8 @@ app.patch('/api/admin/orders/:id/status', adminAuth.requireAdmin, async (req,res
     const conflict = [
       'تغییر وضعیت از حالت فعلی مجاز نیست.',
       'پرداخت زرین‌پال فقط پس از تأیید مستقیم درگاه قابل نهایی‌شدن است.',
-      'وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.'
+      'وضعیت تأیید پرداخت با وضعیت سفارش سازگار نیست؛ بررسی دستی لازم است.',
+      'ابتدا مشتری باید کد پیگیری پرداخت را ثبت کند؛ سپس مدیریت می‌تواند پرداخت را تأیید کند.'
     ].includes(e.message);
     res.status(conflict ? 409 : 503)
       .json({error:conflict ? e.message : 'به‌روزرسانی سفارش انجام نشد.'});
@@ -1207,6 +1293,9 @@ footerSettingsMigration.then(ready => {
     process.exit(1);
   }
   server = app.listen(port, '0.0.0.0', () => console.log(`AVELORA running on ${port}`));
+  expireUnpaidOrders();
+  const orderExpiryTimer=setInterval(expireUnpaidOrders,60*1000);
+  orderExpiryTimer.unref();
 });
 let shuttingDown = false;
 async function shutdown(signal) {

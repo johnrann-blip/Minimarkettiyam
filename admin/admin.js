@@ -1,5 +1,9 @@
 const $ = s => document.querySelector(s);
 
+const orderStatusLabels={awaiting_payment:'در انتظار پرداخت',paid:'پرداخت تأیید شد',preparing:'در حال آماده‌سازی',shipped:'ارسال شد',completed:'تکمیل شد',cancelled:'لغو شد'};
+const paymentStatusLabels={unverified:'در انتظار پرداخت',pending:'در انتظار تأیید درگاه',submitted:'رسید ارسال‌شده؛ در انتظار بررسی',verified:'پرداخت تأییدشده',failed:'پرداخت ناموفق'};
+const paymentMethodLabels={zarinpal:'زرین‌پال',card_to_card:'کارت‌به‌کارت'};
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -26,6 +30,34 @@ async function request(url, options = {}) {
 
 function message(text) {
   $('#msg').textContent = text;
+}
+
+let knownOrderCodes = null;
+let knownPaymentStates = new Map();
+let orderPollTimer = null;
+function stopOrderPolling(){if(orderPollTimer){clearInterval(orderPollTimer);orderPollTimer=null;}}
+function startOrderPolling(){
+  stopOrderPolling();
+  orderPollTimer=setInterval(()=>{
+    if(document.visibilityState==='visible' && !$('#adminWorkspace').hidden)orders({notify:true});
+  },30000);
+}
+function announceNewOrders(rows){
+  if(!rows.length)return;
+  const notice=$('#orderNotice');
+  if(notice)notice.textContent=`${rows.length.toLocaleString('fa-IR')} سفارش جدید ثبت شده است: ${rows.map(x=>x.order_code).join('، ')}. فهرست سفارش‌ها به‌روز شد.`;
+  const first=rows[0];
+  if('Notification' in window && Notification.permission==='granted'){
+    try{new Notification('سفارش جدید AVELORA',{body:`سفارش ${first.order_code} از ${first.customer_name||'مشتری'} ثبت شد.`});}catch{}
+  }
+}
+function announcePaymentProofs(rows){
+  if(!rows.length)return;
+  const notice=$('#orderNotice');
+  if(notice)notice.textContent=`رسید پرداخت ${rows.length.toLocaleString('fa-IR')} سفارش برای بررسی مدیریت ارسال شده است: ${rows.map(x=>x.order_code).join('، ')}`;
+  if('Notification' in window && Notification.permission==='granted'){
+    try{new Notification('رسید پرداخت جدید AVELORA',{body:`سفارش ${rows[0].order_code} نیازمند بررسی پرداخت است.`});}catch{}
+  }
 }
 
 async function categories() {
@@ -177,12 +209,13 @@ async function loadAdminWorkspace(admin) {
   message('ورود موفق بود؛ در حال دریافت اطلاعات مجاز...');
   const tasks = [];
   if (productAccess) tasks.push(categories(), products());
-  if (orderAccess) tasks.push(orders());
+  if (orderAccess) tasks.push(orders({notify:false}));
   if (customerAccess) tasks.push(customers());
   if (settingsAccess) tasks.push(loadStoreSettings());
   if (owner) tasks.push(loadManagers(), advertisingSummary());
   if (auditAccess) tasks.push(loadAudit(owner));
   await Promise.all(tasks);
+  if(orderAccess)startOrderPolling();
 }
 
 async function advertisingSummary() {
@@ -201,6 +234,7 @@ async function checkAdminSession() {
     if (!data.admin) throw new Error('نشست مدیریت معتبر نیست.');
     await loadAdminWorkspace(data.admin);
   } catch {
+    stopOrderPolling();
     $('#adminWorkspace').hidden = true;
     $('#loginPanel').hidden = false;
     await refreshSetupStatus();
@@ -680,10 +714,24 @@ async function customers() {
   } catch(error) { $('#customers').textContent=error.message; }
 }
 
-async function orders() {
+async function orders({notify=true}={}) {
   try {
     const data = await request('/api/admin/orders');
     if (!Array.isArray(data)) throw new Error('پاسخ سفارش‌ها معتبر نیست.');
+    const currentCodes=new Set(data.map(o=>String(o.order_code)));
+    if(knownOrderCodes===null){
+      knownOrderCodes=currentCodes;
+      data.forEach(o=>knownPaymentStates.set(String(o.order_code),o.payment_status));
+    }else{
+      const fresh=data.filter(o=>!knownOrderCodes.has(String(o.order_code)));
+      const proofs=data.filter(o=>knownOrderCodes.has(String(o.order_code))&&knownPaymentStates.get(String(o.order_code))!=='submitted'&&o.payment_status==='submitted');
+      if(notify){announceNewOrders(fresh);announcePaymentProofs(proofs);}
+      currentCodes.forEach(code=>knownOrderCodes.add(code));
+      data.forEach(o=>knownPaymentStates.set(String(o.order_code),o.payment_status));
+    }
+    const awaiting=data.filter(o=>o.status==='awaiting_payment').length;
+    const notice=$('#orderNotice');
+    if(notice && !notice.textContent.includes('سفارش جدید ثبت شده'))notice.textContent=`${awaiting.toLocaleString('fa-IR')} سفارش در انتظار پرداخت یا بررسی است. بررسی خودکار هر ۳۰ ثانیه انجام می‌شود.`;
     dashboardData.orders=data;renderDashboard();
 
     $('#orders').innerHTML = data.map(o => `
@@ -691,15 +739,21 @@ async function orders() {
         <b>${escapeHtml(o.order_code)}</b> —
         ${escapeHtml(o.customer_name)} —
         ${escapeHtml(o.phone)}
-        <p>${escapeHtml(o.city)}، ${escapeHtml(o.address)}</p>
+        <p>زمان ثبت: ${o.created_at?new Date(o.created_at).toLocaleString('fa-IR'):'نامشخص'}</p>
+        <p>نشانی: ${escapeHtml([o.province,o.city,o.address,o.postal_code?'کد پستی '+o.postal_code:''].filter(Boolean).join('، '))}</p>
+        <p>روش ارسال: ${o.delivery_method==='local'?'داخل شهر':'ارسال به شهرهای دیگر'}</p>
         <p>جمع کالاها: ${Number(o.subtotal_toman).toLocaleString('fa-IR')} تومان</p>
         <p>هزینه ارسال: ${Number(o.shipping_toman).toLocaleString('fa-IR')} تومان</p>
         <p><b>مبلغ نهایی: ${Number(o.total_toman).toLocaleString('fa-IR')} تومان</b></p>
-        <p>وضعیت سفارش: ${escapeHtml(o.status)} | پرداخت: ${escapeHtml(o.payment_status || 'نامشخص')}</p>
+        <p>وضعیت سفارش: <b>${escapeHtml(orderStatusLabels[o.status]||o.status)}</b> | وضعیت پرداخت: ${escapeHtml(paymentStatusLabels[o.payment_status]||o.payment_status||'نامشخص')}</p>
         <p>نوع مشتری: ${o.customer_id ? 'عضو AVELORA' : 'مهمان'} | تخفیف ثبت‌شده: ${Number(o.membership_discount_toman||0).toLocaleString('fa-IR')} تومان</p>
-        <p>روش پرداخت: ${escapeHtml(o.payment_method || 'نامشخص')} | کد پیگیری: ${escapeHtml(o.payment_reference || 'ثبت نشده')}</p>
+        <p>روش پرداخت: ${escapeHtml(paymentMethodLabels[o.payment_method]||o.payment_method||'نامشخص')} | کد پیگیری درگاه: ${escapeHtml(o.payment_reference || 'ثبت نشده')}</p>
+        ${o.payment_receipt_reference?`<p><b>کد پیگیری کارت‌به‌کارت مشتری:</b> ${escapeHtml(o.payment_receipt_reference)}</p>`:''}
+        ${o.payment_submitted_at?`<p>زمان ارسال رسید: ${new Date(o.payment_submitted_at).toLocaleString('fa-IR')}</p>`:''}
+        ${o.payment_receipt_note?`<p>توضیح رسید: ${escapeHtml(o.payment_receipt_note)}</p>`:''}
+        ${o.customer_note?`<p>یادداشت مشتری: ${escapeHtml(o.customer_note)}</p>`:''}
         <p class="muted">${(o.items || []).map(i =>
-          `${escapeHtml(i.name)}${i.color_name ? ' — رنگ ' + escapeHtml(i.color_name) : ''} × ${escapeHtml(i.quantity)}`
+          `${escapeHtml(i.name)}${i.color_name ? ' — رنگ ' + escapeHtml(i.color_name) : ''} × ${escapeHtml(i.quantity)} (${Number(i.unit_price_toman||0).toLocaleString('fa-IR')} تومان)`
         ).join('، ')}</p>
         <select id="s${escapeHtml(o.id)}">
           <option value="awaiting_payment" ${o.status === 'awaiting_payment' ? 'selected' : ''}>در انتظار پرداخت</option>
