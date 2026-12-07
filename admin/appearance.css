@@ -151,3 +151,5 @@ html[data-admin-theme="light"] .theme-actions{background:rgba(255,253,250,.94);b
 .preview-empty-state>span{font-size:24px;color:var(--preview-accent)}
 .preview-empty-state>b{font-size:14px;font-weight:700}
 .preview-empty-state>small{max-width:390px;color:var(--preview-text);opacity:.72;line-height:1.9}
+
+.appearance-image-preview{display:block;width:min(100%,320px);max-height:180px;object-fit:contain;object-position:right;border:1px solid #b89562;border-radius:10px;padding:5px;background:#171614;margin:8px 0}.appearance-image-preview[hidden]{display:none}
