@@ -163,6 +163,7 @@ $('addSection').onclick=()=>{const type=$('newSection').value;if(config.sections
 $('saveDraft').onclick=()=>saveThemeDraft('پیش‌نویس با موفقیت ذخیره شد؛ هنوز برای مشتریان منتشر نشده است.');
 $('publish').onclick=async()=>{if(!confirm('قالب فعلی برای همه بازدیدکنندگان منتشر شود؟'))return;try{validateThemeConfig();await uploadSelectedImages();await request('/api/admin/theme/draft',{method:'PUT',body:JSON.stringify(readForm())});await request('/api/admin/theme/publish',{method:'POST',body:'{}'});setMessage('قالب جدید منتشر شد. صفحه فروشگاه را تازه‌سازی کن.');}catch(e){setMessage(e.message);}};
 $('reset').onclick=async()=>{if(!confirm('پیش‌نویس به قالب پایه بازگردد؟ نسخه منتشرشده تغییر نمی‌کند.'))return;try{const d=await request('/api/admin/theme/reset',{method:'POST',body:'{}'});fill(d.draft_config);setMessage('پیش‌نویس به قالب پایه بازگشت.');}catch(e){setMessage(e.message);}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-save-part],[data-save-slide],[data-save-section]');if(!b)return;const label=b.dataset.savePart||(b.dataset.saveSlide!==undefined?'بنر شماره '+(Number(b.dataset.saveSlide)+1):'بخش شماره '+(Number(b.dataset.saveSection)+1));saveThemeDraft('تنظیمات '+label+' در پیش‌نویس ثبت شد. برای نمایش عمومی، انتشار را بزن.');});
 renderPresets();
 $('luxuryPresets').addEventListener('click',e=>{const b=e.target.closest('[data-apply-preset]');if(b)applyPreset(b.dataset.applyPreset);});
 init();
