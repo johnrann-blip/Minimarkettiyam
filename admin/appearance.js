@@ -111,7 +111,7 @@ function preview(){
   else if(s.type==='footer')parts.push('<section class="preview-footer" data-preview-order="'+order+'"><b>AVELORA</b><p>'+esc(s.title)+'</p><small>BAGS · BEAUTY · MORE</small></section>');
   else parts.push('<section class="preview-custom" data-preview-order="'+order+'" data-preview-background="'+esc(s.backgroundColor||c.surface)+'">'+(s.imageUrl?'<img src="'+esc(s.imageUrl)+'" alt="">':'')+'<h2>'+esc(s.title)+'</h2><p>'+esc(s.text)+'</p></section>');
  }
- if(config.promo.enabled)parts.push('<section class="preview-promo"><h2>'+esc(config.promo.title)+'</h2><p>'+esc(config.promo.text)+'</p></section>');
+ if(config.promo.enabled){const promoImage=safeCssUrl(config.promo.imageUrl);parts.push('<section class="preview-promo"'+(promoImage?' style="background-image:linear-gradient(#0006,#0006),'+promoImage+';background-size:cover;background-position:center"':'')+'><h2>'+esc(config.promo.title)+'</h2><p>'+esc(config.promo.text)+'</p></section>');}
  p.innerHTML=parts.join('');
  if(visibleSlides.length){const gallery=document.createElement('div');gallery.className='preview-slide-gallery';gallery.setAttribute('aria-label','انتخاب بنر برای پیش‌نمایش');visibleSlides.forEach((slide,index)=>{const button=document.createElement('button');button.type='button';button.className='preview-slide-choice'+(index===previewSlideIndex?' is-selected':'');button.dataset.previewSlideIndex=String(index);const image=document.createElement('img');image.src=slide.imageUrl;image.alt=slide.title||('بنر '+(index+1));const caption=document.createElement('span');caption.textContent=slide.title||('بنر '+(index+1));button.append(image,caption);gallery.append(button);});p.insertBefore(gallery,p.querySelector('.preview-products')||null);gallery.addEventListener('click',event=>{const button=event.target.closest('[data-preview-slide-index]');if(!button)return;previewSlideIndex=Number(button.dataset.previewSlideIndex);preview();});}
  p.querySelectorAll('[data-preview-order]').forEach(el=>el.style.setProperty('--mobile-order',String(Number(el.dataset.previewOrder)||0)));
@@ -127,6 +127,18 @@ function preview(){
  updateSelectedPreset();
 }
 async function init(){try{const me=await request('/api/admin/auth/me');if(me.admin?.role!=='owner')throw new Error('فقط مالک فروشگاه اجازه مدیریت ظاهر را دارد.');const data=await request('/api/admin/theme');$('authStatus').textContent='دسترسی مالک تأیید شد.';$('editor').hidden=false;fill(data.draft_config||defaults);const published=data.published_config?.designId||'classic',draft=config.designId||'classic';setMessage(published===draft?'قالب انتخاب‌شده با نسخه منتشرشده هماهنگ است.':'پیش‌نویس با قالب منتشرشده متفاوت است؛ برای اعمال تغییرات، ابتدا ذخیره و سپس انتشار را انتخاب کن.');}catch(e){$('authStatus').textContent=e.message+' برای ادامه از پنل مدیریت وارد شو.';}}
+async function uploadAppearanceField(fileId,urlId,label){
+ const file=$(fileId).files[0];if(!file)return;
+ const input=$(fileId);input.disabled=true;setMessage('در حال بارگذاری تصویر '+label+'...');
+ try{
+  const url=await uploadImage(file);
+  if(!url)throw new Error('نشانی تصویر از سرور دریافت نشد.');
+  $(urlId).value=url;input.value='';readForm();preview();
+  setMessage('تصویر '+label+' با موفقیت بارگذاری شد. برای نمایش عمومی، «ذخیره پیش‌نویس» و سپس «انتشار در سایت» را انجام بده.');
+ }catch(error){setMessage('بارگذاری تصویر '+label+' ناموفق بود: '+error.message);}
+ finally{input.disabled=false;}
+}
+[['logoFile','logoUrl','لوگو'],['heroImageFile','heroImageUrl','بنر اصلی'],['backgroundImageFile','backgroundImageUrl','پس‌زمینه'],['promoImageFile','promoImageUrl','بنر تبلیغاتی']].forEach(([fileId,urlId,label])=>$(fileId).addEventListener('change',()=>uploadAppearanceField(fileId,urlId,label)));
 $('colors').addEventListener('input',e=>{if(e.target.dataset.color){const t=document.querySelector('[data-color-text="'+e.target.dataset.color+'"]');if(t)t.value=e.target.value;}preview();});
 $('colors').addEventListener('change',e=>{if(e.target.dataset.colorText){const c=document.querySelector('[data-color="'+e.target.dataset.colorText+'"]');if(/^#[0-9a-fA-F]{6}$/.test(e.target.value)&&c)c.value=e.target.value;}preview();});
 $('sections').addEventListener('input',e=>{if(e.target.dataset.field){const item=config.sections[Number(e.target.dataset.index)];if(item)item[e.target.dataset.field]=e.target.value;}preview();});
