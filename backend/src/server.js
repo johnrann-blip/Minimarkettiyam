@@ -119,7 +119,9 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   const requestHost = String(req.headers.host || '').split(':')[0].toLowerCase();
   if (requestHost === 'avelorashop.ir') {
-    return res.redirect(301, 'https://www.avelorashop.ir' + req.originalUrl);
+    // Preserve POST/PUT/PATCH bodies during canonical-host redirects; 301 can turn POST into GET.
+    const status = ['GET','HEAD'].includes(req.method) ? 301 : 308;
+    return res.redirect(status, 'https://www.avelorashop.ir' + req.originalUrl);
   }
   next();
 });
