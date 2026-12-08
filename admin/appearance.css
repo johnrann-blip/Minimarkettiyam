@@ -153,3 +153,21 @@ html[data-admin-theme="light"] .theme-actions{background:rgba(255,253,250,.94);b
 .preview-empty-state>small{max-width:390px;color:var(--preview-text);opacity:.72;line-height:1.9}
 
 .appearance-image-preview{display:block;width:min(100%,320px);max-height:180px;object-fit:contain;object-position:right;border:1px solid #b89562;border-radius:10px;padding:5px;background:#171614;margin:8px 0}.appearance-image-preview[hidden]{display:none}
+
+/* Reliable, touch-friendly image controls in the appearance editor */
+.theme-field input[type="file"],.hero-slide-admin input[type="file"],.theme-section-fields input[type="file"]{
+ display:block;width:100%;min-height:52px;padding:12px;margin:6px 0;
+ border:1px dashed #b89562;border-radius:12px;background:#211e1a;color:inherit;
+ font-size:14px;line-height:1.6;direction:rtl;cursor:pointer;touch-action:manipulation;
+}
+.appearance-file-name,.hero-slide-admin small[data-hero-slide-file-name],.theme-section-fields small[data-section-file-name]{
+ display:block;min-height:24px;margin:4px 0 8px;color:#b89562;font-size:12px;line-height:1.8;
+ overflow-wrap:anywhere;
+}
+.appearance-image-preview{max-width:100%;height:auto;max-height:220px;object-fit:contain}
+.theme-field input[type="file"]:disabled,.hero-slide-admin input[type="file"]:disabled,.theme-section-fields input[type="file"]:disabled{opacity:.65;cursor:wait}
+@media(max-width:600px){
+ .theme-grid{grid-template-columns:minmax(0,1fr)}
+ .hero-slide-admin{padding:10px}
+ .theme-field input[type="file"],.hero-slide-admin input[type="file"],.theme-section-fields input[type="file"]{font-size:13px;min-height:56px}
+}
