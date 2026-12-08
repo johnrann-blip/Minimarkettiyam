@@ -49,10 +49,14 @@ function handleAppearanceFile(input){
  }
  setMessage('فایل انتخاب شد: '+file.name+'؛ پیش‌نمایش '+label+' آماده است. برای بارگذاری، دکمه ثبت را بزن.');
 }
-document.addEventListener('change',event=>{
+const appearanceFileEventHandler=event=>{
  const input=event.target;
- if(input instanceof HTMLInputElement && Object.prototype.hasOwnProperty.call(appearanceFileFields,input.id)) handleAppearanceFile(input);
-});
+ if(!(input instanceof HTMLInputElement) || !Object.prototype.hasOwnProperty.call(appearanceFileFields,input.id)) return;
+ try { handleAppearanceFile(input); }
+ catch(error) { setMessage('خطا در دریافت فایل: '+(error&&error.message?error.message:'خطای ناشناخته')); }
+};
+document.addEventListener('change',appearanceFileEventHandler,true);
+document.addEventListener('input',appearanceFileEventHandler,true);
 
 function renderHeroSlides(){
  const host=$('heroSlidesEditor');if(!host)return;
