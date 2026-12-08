@@ -79,6 +79,7 @@ document.addEventListener('change',async event=>{
   const index=Number(input.dataset.heroSlideFile);
   if(!Number.isInteger(index)||!config.heroSlides[index])return;
   input.disabled=true;
+  input.dataset.uploading='true';
   setMessage('در حال بارگذاری تصویر بنر شماره '+(index+1)+'...');
   try{
    const url=await uploadImage(file);
@@ -88,12 +89,14 @@ document.addEventListener('change',async event=>{
    preview();
    setMessage('تصویر بنر شماره '+(index+1)+' بارگذاری شد. برای ثبت تغییرات، دکمه «ثبت این بنر» را بزن.');
   }catch(error){setMessage('بارگذاری تصویر بنر ناموفق بود: '+error.message);input.disabled=false;}
+  finally{delete input.dataset.uploading;}
   return;
  }
  if(input.matches('[data-section-file]')){
   const index=Number(input.dataset.sectionFile);
   if(!Number.isInteger(index)||!config.sections[index])return;
   input.disabled=true;
+  input.dataset.uploading='true';
   setMessage('در حال بارگذاری تصویر بخش '+(index+1)+'...');
   try{
    const url=await uploadImage(file);
@@ -104,13 +107,14 @@ document.addEventListener('change',async event=>{
    if(field)field.value=url;
    const name=document.querySelector('[data-section-file-name="'+index+'"]');
    if(name)name.textContent='بارگذاری شد: '+file.name;
+   input.value='';
    const card=input.closest('[data-section]');
    const image=card&&card.querySelector('[data-section-image-preview]');
    if(image){image.src=url;image.hidden=false;}
    preview();
    setMessage('تصویر بخش '+(index+1)+' بارگذاری شد. برای ثبت تغییرات، دکمه «ثبت این بخش» را بزن.');
   }catch(error){setMessage('بارگذاری تصویر بخش ناموفق بود: '+error.message);}
-  finally{input.disabled=false;}
+  finally{input.disabled=false;delete input.dataset.uploading;}
  }
 });
 function renderHeroSlides(){
@@ -189,7 +193,7 @@ async function uploadSelectedImages(){
  for(const el of document.querySelectorAll('[data-section-file]')){const file=el.files[0];if(file){const i=Number(el.dataset.sectionFile);config.sections[i].imageUrl=await uploadImage(file);el.value='';const input=document.querySelector('[data-field="imageUrl"][data-index="'+i+'"]');if(input)input.value=config.sections[i].imageUrl;}}
  readForm();
 }
-async function saveThemeDraft(messageText='پیش‌نویس با موفقیت ذخیره شد.'){try{validateThemeConfig();await uploadSelectedImages();const d=await request('/api/admin/theme/draft',{method:'PUT',body:JSON.stringify(readForm())});fill(d.draft_config);setMessage(messageText);}catch(e){setMessage('ثبت انجام نشد: '+e.message);}}
+async function saveThemeDraft(messageText='پیش‌نویس با موفقیت ذخیره شد.'){try{if(document.querySelector('input[type="file"][data-uploading="true"]'))throw new Error('بارگذاری تصویر هنوز تمام نشده است؛ چند لحظه صبر کن.');validateThemeConfig();await uploadSelectedImages();const d=await request('/api/admin/theme/draft',{method:'PUT',body:JSON.stringify(readForm())});fill(d.draft_config);setMessage(messageText);}catch(e){setMessage('ثبت انجام نشد: '+e.message);}}
 let previewSlideIndex=0;
 function preview(){
  readForm();
@@ -245,7 +249,7 @@ $('heroSlidesEditor').addEventListener('change',async e=>{if(e.target.dataset.sl
 $('heroSlidesEditor').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=Number(b.dataset.slideUp??b.dataset.slideDown??b.dataset.slideRemove);if(b.dataset.slideRemove!==undefined)config.heroSlides.splice(i,1);else if(b.dataset.slideUp!==undefined&&i>0)[config.heroSlides[i-1],config.heroSlides[i]]=[config.heroSlides[i],config.heroSlides[i-1]];else if(b.dataset.slideDown!==undefined&&i<config.heroSlides.length-1)[config.heroSlides[i+1],config.heroSlides[i]]=[config.heroSlides[i],config.heroSlides[i+1]];renderHeroSlides();});
 $('addSection').onclick=()=>{const type=$('newSection').value;if(config.sections.length>=20)return setMessage('حداکثر ۲۰ بخش مجاز است.');if(type!=='custom'&&config.sections.some(s=>s.type===type))return setMessage('این بخش از قبل در صفحه وجود دارد.');const id=type==='custom'?'custom-'+Date.now().toString(36):type;config.sections.push({id,type,enabled:true,title:type==='custom'?'عنوان بخش جدید':labels[type],text:'',imageUrl:'',linkUrl:'',buttonText:'مشاهده',backgroundColor:'',mobileOrder:config.sections.length,desktopEnabled:true,mobileEnabled:true});renderSections();preview();setMessage('بخش اضافه شد؛ عنوان و محتوایش را تنظیم کن.');};
 $('saveDraft').onclick=()=>saveThemeDraft('پیش‌نویس با موفقیت ذخیره شد؛ هنوز برای مشتریان منتشر نشده است.');
-$('publish').onclick=async()=>{if(!confirm('قالب فعلی برای همه بازدیدکنندگان منتشر شود؟'))return;try{validateThemeConfig();await uploadSelectedImages();await request('/api/admin/theme/draft',{method:'PUT',body:JSON.stringify(readForm())});await request('/api/admin/theme/publish',{method:'POST',body:'{}'});setMessage('قالب جدید منتشر شد. صفحه فروشگاه را تازه‌سازی کن.');}catch(e){setMessage(e.message);}};
+$('publish').onclick=async()=>{if(!confirm('قالب فعلی برای همه بازدیدکنندگان منتشر شود؟'))return;try{if(document.querySelector('input[type="file"][data-uploading="true"]'))throw new Error('بارگذاری تصویر هنوز تمام نشده است؛ چند لحظه صبر کن.');validateThemeConfig();await uploadSelectedImages();await request('/api/admin/theme/draft',{method:'PUT',body:JSON.stringify(readForm())});await request('/api/admin/theme/publish',{method:'POST',body:'{}'});setMessage('قالب جدید منتشر شد. صفحه فروشگاه را تازه‌سازی کن.');}catch(e){setMessage(e.message);}};
 $('reset').onclick=async()=>{if(!confirm('پیش‌نویس به قالب پایه بازگردد؟ نسخه منتشرشده تغییر نمی‌کند.'))return;try{const d=await request('/api/admin/theme/reset',{method:'POST',body:'{}'});fill(d.draft_config);setMessage('پیش‌نویس به قالب پایه بازگشت.');}catch(e){setMessage(e.message);}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save-part],[data-save-slide],[data-save-section]');if(!b)return;const label=b.dataset.savePart||(b.dataset.saveSlide!==undefined?'بنر شماره '+(Number(b.dataset.saveSlide)+1):'بخش شماره '+(Number(b.dataset.saveSection)+1));saveThemeDraft('تنظیمات '+label+' در پیش‌نویس ثبت شد. برای نمایش عمومی، انتشار را بزن.');});
 renderPresets();
