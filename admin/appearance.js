@@ -66,13 +66,23 @@ async function handleAppearanceFile(input){
   delete input.dataset.uploading;
  }
 }
-const appearanceFileEventHandler=event=>{
- const input=event.target;
- if(!(input instanceof HTMLInputElement)||!Object.prototype.hasOwnProperty.call(appearanceFileFields,input.id))return;
- if(event.type!=='change')return;
- handleAppearanceFile(input).catch(error=>setMessage('خطا در بارگذاری تصویر: '+(error&&error.message?error.message:'خطای ناشناخته')));
-};
-document.addEventListener('change',appearanceFileEventHandler,true);
+function bindAppearanceFileInputs(){
+ Object.keys(appearanceFileFields).forEach(id=>{
+  const input=$(id);
+  if(!input||input.dataset.appearanceBound==='true')return;
+  input.dataset.appearanceBound='true';
+  input.addEventListener('click',()=>setMessage('انتخاب‌گر فایل برای '+appearanceFileFields[id][0]+' باز شد؛ پس از انتخاب، نام فایل اینجا نمایش داده می‌شود.'));
+  input.addEventListener('change',()=>{
+   const file=input.files&&input.files.length?input.files[0]:null;
+   if(!file){
+    setMessage('مرورگر فایلی به ورودی '+appearanceFileFields[id][0]+' تحویل نداد. دوباره انتخاب کن.');
+    return;
+   }
+   handleAppearanceFile(input).catch(error=>setMessage('خطا در دریافت فایل '+file.name+': '+(error&&error.message?error.message:'خطای ناشناخته')));
+  });
+ });
+}
+bindAppearanceFileInputs();
 function renderHeroSlides(){
  const host=$('heroSlidesEditor');if(!host)return;
  host.innerHTML=config.heroSlides.map((s,i)=>'<article class="hero-slide-admin" data-hero-slide="'+i+'">'+(s.imageUrl?'<img src="'+esc(s.imageUrl)+'" alt="پیش‌نمایش بنر '+(i+1)+'">':'<p>هنوز تصویری انتخاب نشده است.</p>')+'<label class="slide-enabled"><input type="checkbox" data-slide-enabled="'+i+'" '+(s.enabled!==false?'checked':'')+'> نمایش این بنر در سایت</label><label>تصویر باکیفیت بنر<input type="file" accept="image/jpeg,image/png,image/webp" data-hero-slide-file="'+i+'"></label><label>عنوان<input data-hero-slide-field="title" data-index="'+i+'" maxlength="120" value="'+esc(s.title||'')+'"></label><label>توضیح کوتاه<textarea data-hero-slide-field="text" data-index="'+i+'" maxlength="400">'+esc(s.text||'')+'</textarea></label><label>لینک مقصد<input data-hero-slide-field="linkUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.linkUrl||'')+'" placeholder="/#products"></label><label>متن دکمه<input data-hero-slide-field="buttonText" data-index="'+i+'" maxlength="40" value="'+esc(s.buttonText||'همین حالا خرید کنید')+'"></label><div class="slide-actions"><button type="button" data-save-slide="'+i+'">ثبت این بنر</button><button type="button" data-slide-up="'+i+'" '+(i===0?'disabled':'')+'>بالا</button><button type="button" data-slide-down="'+i+'" '+(i===config.heroSlides.length-1?'disabled':'')+'>پایین</button><button type="button" data-slide-remove="'+i+'">حذف بنر</button></div></article>').join('')||'<p class="muted">هنوز بنری اضافه نشده است.</p>';
