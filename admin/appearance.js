@@ -16,13 +16,15 @@ let config=structuredClone(defaults);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function request(url,options={}){const r=await fetch(url,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json','x-admin-request':'1',...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error((d.error||'درخواست ناموفق بود.')+' (HTTP '+r.status+')');return d;}
 function setMessage(s){$('message').textContent=s;}
-const appearanceFileFields={logoFile:['لوگو','logoImagePreview'],heroImageFile:['بنر اصلی','heroImagePreview'],backgroundImageFile:['پس‌زمینه','backgroundImagePreview'],promoImageFile:['بنر تبلیغاتی','promoImagePreview']};
+const appearanceFileFields={logoFile:['لوگو','logoImagePreview','logoFileName'],heroImageFile:['بنر اصلی','heroImagePreview','heroImageFileName'],backgroundImageFile:['پس‌زمینه','backgroundImagePreview','backgroundImageFileName'],promoImageFile:['بنر تبلیغاتی','promoImagePreview','promoImageFileName']};
 function handleAppearanceFile(input){
  const field=appearanceFileFields[input&&input.id];
  const file=input&&input.files&&input.files[0];
  if(!field||!file)return;
- const [label,previewId]=field;
+ const [label,previewId,fileNameId]=field;
  const previewImage=$(previewId);
+ const fileName=$(fileNameId);
+ if(fileName)fileName.textContent='فایل انتخاب‌شده: '+file.name;
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
   setMessage('فرمت تصویر '+label+' باید JPG، PNG یا WebP باشد.');
   input.value='';
@@ -124,7 +126,7 @@ async function uploadImage(file){
 }
 async function uploadSelectedImages(){
  for(const [fileId,urlId] of [['logoFile','logoUrl'],['heroImageFile','heroImageUrl'],['backgroundImageFile','backgroundImageUrl'],['promoImageFile','promoImageUrl']]){
-  const file=$(fileId).files[0];if(file){$(urlId).value=await uploadImage(file);$(fileId).value='';}
+  const file=$(fileId).files[0];if(file){$(urlId).value=await uploadImage(file);$(fileId).value='';const nameId=fileId+'Name';if($(nameId))$(nameId).textContent='هنوز فایلی انتخاب نشده است.';}
  }
  for(const el of document.querySelectorAll('[data-section-file]')){const file=el.files[0];if(file){const i=Number(el.dataset.sectionFile);config.sections[i].imageUrl=await uploadImage(file);el.value='';const input=document.querySelector('[data-field="imageUrl"][data-index="'+i+'"]');if(input)input.value=config.sections[i].imageUrl;}}
  readForm();
