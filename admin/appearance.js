@@ -144,21 +144,39 @@ async function uploadAppearanceField(fileId,urlId,label){
  finally{input.disabled=false;}
 }
 const appearanceFileFields={logoFile:['logoUrl','لوگو','logoImagePreview'],heroImageFile:['heroImageUrl','بنر اصلی','heroImagePreview'],backgroundImageFile:['backgroundImageUrl','پس‌زمینه','backgroundImagePreview'],promoImageFile:['promoImageUrl','بنر تبلیغاتی','promoImagePreview']};
-document.addEventListener('change',event=>{
- const input=event.target;
- const field=appearanceFileFields[input?.id];
- if(!field||!input.files?.[0])return;
+const appearanceUploadsInProgress=new WeakSet();
+function handleAppearanceFile(input){
+ const field=appearanceFileFields[input&&input.id];
+ const file=input&&input.files&&input.files[0];
+ if(!field||!file||appearanceUploadsInProgress.has(input))return;
+ appearanceUploadsInProgress.add(input);
  const [urlId,label,previewId]=field;
- const file=input.files[0];
  const previewImage=$(previewId);
+ setMessage('تصویر '+label+' انتخاب شد؛ در حال آماده‌سازی پیش‌نمایش و بارگذاری...');
  if(previewImage){
-  const reader=new FileReader();
-  reader.onload=()=>{previewImage.src=String(reader.result||'');previewImage.hidden=false;};
-  reader.onerror=()=>setMessage('پیش‌نمایش تصویر '+label+' خوانده نشد؛ بارگذاری ادامه می‌یابد.');
-  reader.readAsDataURL(file);
+  try{
+   if(typeof URL!=='undefined'&&URL.createObjectURL){
+    if(previewImage.dataset.objectUrl)URL.revokeObjectURL(previewImage.dataset.objectUrl);
+    const objectUrl=URL.createObjectURL(file);
+    previewImage.dataset.objectUrl=objectUrl;
+    previewImage.src=objectUrl;
+    previewImage.hidden=false;
+   }else{
+    const reader=new FileReader();
+    reader.onload=()=>{previewImage.src=String(reader.result||'');previewImage.hidden=false;};
+    reader.onerror=()=>setMessage('پیش‌نمایش تصویر '+label+' خوانده نشد؛ بارگذاری ادامه می‌یابد.');
+    reader.readAsDataURL(file);
+   }
+  }catch(error){setMessage('پیش‌نمایش تصویر '+label+' آماده نشد: '+error.message);}
  }
- uploadAppearanceField(input.id,urlId,label);
-},true);
+ uploadAppearanceField(input.id,urlId,label).finally(()=>appearanceUploadsInProgress.delete(input));
+}
+Object.entries(appearanceFileFields).forEach(([id])=>{
+ const input=$(id);
+ if(!input)return;
+ input.addEventListener('change',()=>handleAppearanceFile(input));
+ input.addEventListener('input',()=>handleAppearanceFile(input));
+});
 $('colors').addEventListener('input',e=>{if(e.target.dataset.color){const t=document.querySelector('[data-color-text="'+e.target.dataset.color+'"]');if(t)t.value=e.target.value;}preview();});
 $('colors').addEventListener('change',e=>{if(e.target.dataset.colorText){const c=document.querySelector('[data-color="'+e.target.dataset.colorText+'"]');if(/^#[0-9a-fA-F]{6}$/.test(e.target.value)&&c)c.value=e.target.value;}preview();});
 $('sections').addEventListener('input',e=>{if(e.target.dataset.field){const item=config.sections[Number(e.target.dataset.index)];if(item)item[e.target.dataset.field]=e.target.value;}preview();});
