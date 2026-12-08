@@ -132,50 +132,41 @@ function preview(){
  updateSelectedPreset();
 }
 async function init(){try{const me=await request('/api/admin/auth/me');if(me.admin?.role!=='owner')throw new Error('فقط مالک فروشگاه اجازه مدیریت ظاهر را دارد.');const data=await request('/api/admin/theme');$('authStatus').textContent='دسترسی مالک تأیید شد.';$('editor').hidden=false;fill(data.draft_config||defaults);const published=data.published_config?.designId||'classic',draft=config.designId||'classic';setMessage(published===draft?'قالب انتخاب‌شده با نسخه منتشرشده هماهنگ است.':'پیش‌نویس با قالب منتشرشده متفاوت است؛ برای اعمال تغییرات، ابتدا ذخیره و سپس انتشار را انتخاب کن.');}catch(e){$('authStatus').textContent=e.message+' برای ادامه از پنل مدیریت وارد شو.';}}
-async function uploadAppearanceField(fileId,urlId,label){
- const file=$(fileId).files[0];if(!file)return;
- const input=$(fileId);input.disabled=true;setMessage('در حال بارگذاری تصویر '+label+'...');
- try{
-  const url=await uploadImage(file);
-  if(!url)throw new Error('نشانی تصویر از سرور دریافت نشد.');
-  $(urlId).value=url;input.value='';updateImagePreviews();readForm();preview();
-  setMessage('تصویر '+label+' با موفقیت بارگذاری شد. برای نمایش عمومی، «ذخیره پیش‌نویس» و سپس «انتشار در سایت» را انجام بده.');
- }catch(error){setMessage('بارگذاری تصویر '+label+' ناموفق بود: '+error.message);}
- finally{input.disabled=false;}
-}
-const appearanceFileFields={logoFile:['logoUrl','لوگو','logoImagePreview'],heroImageFile:['heroImageUrl','بنر اصلی','heroImagePreview'],backgroundImageFile:['backgroundImageUrl','پس‌زمینه','backgroundImagePreview'],promoImageFile:['promoImageUrl','بنر تبلیغاتی','promoImagePreview']};
-const appearanceUploadsInProgress=new WeakSet();
+const appearanceFileFields={logoFile:['لوگو','logoImagePreview'],heroImageFile:['بنر اصلی','heroImagePreview'],backgroundImageFile:['پس‌زمینه','backgroundImagePreview'],promoImageFile:['بنر تبلیغاتی','promoImagePreview']};
 function handleAppearanceFile(input){
  const field=appearanceFileFields[input&&input.id];
  const file=input&&input.files&&input.files[0];
- if(!field||!file||appearanceUploadsInProgress.has(input))return;
- appearanceUploadsInProgress.add(input);
- const [urlId,label,previewId]=field;
+ if(!field||!file)return;
+ const [label,previewId]=field;
  const previewImage=$(previewId);
- setMessage('تصویر '+label+' انتخاب شد؛ در حال آماده‌سازی پیش‌نمایش و بارگذاری...');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+  setMessage('فرمت تصویر '+label+' باید JPG، PNG یا WebP باشد.');
+  input.value='';
+  return;
+ }
+ if(file.size>5*1024*1024){
+  setMessage('حجم تصویر '+label+' نباید بیشتر از ۵ مگابایت باشد.');
+  input.value='';
+  return;
+ }
  if(previewImage){
   try{
-   if(typeof URL!=='undefined'&&URL.createObjectURL){
-    if(previewImage.dataset.objectUrl)URL.revokeObjectURL(previewImage.dataset.objectUrl);
-    const objectUrl=URL.createObjectURL(file);
-    previewImage.dataset.objectUrl=objectUrl;
-    previewImage.src=objectUrl;
-    previewImage.hidden=false;
-   }else{
-    const reader=new FileReader();
-    reader.onload=()=>{previewImage.src=String(reader.result||'');previewImage.hidden=false;};
-    reader.onerror=()=>setMessage('پیش‌نمایش تصویر '+label+' خوانده نشد؛ بارگذاری ادامه می‌یابد.');
-    reader.readAsDataURL(file);
-   }
-  }catch(error){setMessage('پیش‌نمایش تصویر '+label+' آماده نشد: '+error.message);}
+   if(previewImage.dataset.objectUrl)URL.revokeObjectURL(previewImage.dataset.objectUrl);
+   const objectUrl=URL.createObjectURL(file);
+   previewImage.dataset.objectUrl=objectUrl;
+   previewImage.src=objectUrl;
+   previewImage.hidden=false;
+  }catch(error){
+   setMessage('پیش‌نمایش تصویر '+label+' آماده نشد: '+error.message);
+   return;
+  }
  }
- uploadAppearanceField(input.id,urlId,label).finally(()=>appearanceUploadsInProgress.delete(input));
+ setMessage('تصویر '+label+' انتخاب شد. پیش‌نمایش آماده است؛ برای بارگذاری و ثبت، دکمه «ثبت '+label+'» را بزن.');
 }
 Object.entries(appearanceFileFields).forEach(([id])=>{
  const input=$(id);
  if(!input)return;
  input.addEventListener('change',()=>handleAppearanceFile(input));
- input.addEventListener('input',()=>handleAppearanceFile(input));
 });
 $('colors').addEventListener('input',e=>{if(e.target.dataset.color){const t=document.querySelector('[data-color-text="'+e.target.dataset.color+'"]');if(t)t.value=e.target.value;}preview();});
 $('colors').addEventListener('change',e=>{if(e.target.dataset.colorText){const c=document.querySelector('[data-color="'+e.target.dataset.colorText+'"]');if(/^#[0-9a-fA-F]{6}$/.test(e.target.value)&&c)c.value=e.target.value;}preview();});
