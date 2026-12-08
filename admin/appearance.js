@@ -49,11 +49,7 @@ function handleAppearanceFile(input){
  }
  setMessage('فایل انتخاب شد: '+file.name+'؛ پیش‌نمایش '+label+' آماده است. برای بارگذاری، دکمه ثبت را بزن.');
 }
-Object.entries(appearanceFileFields).forEach(([id])=>{
- const input=$(id);
- if(!input)return;
- input.addEventListener('change',()=>handleAppearanceFile(input));
-});
+window.handleAppearanceFile=handleAppearanceFile;
 
 function renderHeroSlides(){
  const host=$('heroSlidesEditor');if(!host)return;
