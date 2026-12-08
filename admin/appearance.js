@@ -16,6 +16,43 @@ let config=structuredClone(defaults);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function request(url,options={}){const r=await fetch(url,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json','x-admin-request':'1',...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error((d.error||'درخواست ناموفق بود.')+' (HTTP '+r.status+')');return d;}
 function setMessage(s){$('message').textContent=s;}
+const appearanceFileFields={logoFile:['لوگو','logoImagePreview'],heroImageFile:['بنر اصلی','heroImagePreview'],backgroundImageFile:['پس‌زمینه','backgroundImagePreview'],promoImageFile:['بنر تبلیغاتی','promoImagePreview']};
+function handleAppearanceFile(input){
+ const field=appearanceFileFields[input&&input.id];
+ const file=input&&input.files&&input.files[0];
+ if(!field||!file)return;
+ const [label,previewId]=field;
+ const previewImage=$(previewId);
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+  setMessage('فرمت تصویر '+label+' باید JPG، PNG یا WebP باشد.');
+  input.value='';
+  return;
+ }
+ if(file.size>5*1024*1024){
+  setMessage('حجم تصویر '+label+' نباید بیشتر از ۵ مگابایت باشد.');
+  input.value='';
+  return;
+ }
+ if(previewImage){
+  try{
+   if(previewImage.dataset.objectUrl)URL.revokeObjectURL(previewImage.dataset.objectUrl);
+   const objectUrl=URL.createObjectURL(file);
+   previewImage.dataset.objectUrl=objectUrl;
+   previewImage.src=objectUrl;
+   previewImage.hidden=false;
+  }catch(error){
+   setMessage('پیش‌نمایش تصویر '+label+' آماده نشد: '+error.message);
+   return;
+  }
+ }
+ setMessage('فایل انتخاب شد: '+file.name+'؛ پیش‌نمایش '+label+' آماده است. برای بارگذاری، دکمه ثبت را بزن.');
+}
+Object.entries(appearanceFileFields).forEach(([id])=>{
+ const input=$(id);
+ if(!input)return;
+ input.addEventListener('change',()=>handleAppearanceFile(input));
+});
+
 function renderHeroSlides(){
  const host=$('heroSlidesEditor');if(!host)return;
  host.innerHTML=config.heroSlides.map((s,i)=>'<article class="hero-slide-admin" data-hero-slide="'+i+'">'+(s.imageUrl?'<img src="'+esc(s.imageUrl)+'" alt="پیش‌نمایش بنر '+(i+1)+'">':'<p>هنوز تصویری انتخاب نشده است.</p>')+'<label class="slide-enabled"><input type="checkbox" data-slide-enabled="'+i+'" '+(s.enabled!==false?'checked':'')+'> نمایش این بنر در سایت</label><label>تصویر باکیفیت بنر<input type="file" accept="image/jpeg,image/png,image/webp" data-hero-slide-file="'+i+'"></label><label>عنوان<input data-hero-slide-field="title" data-index="'+i+'" maxlength="120" value="'+esc(s.title||'')+'"></label><label>توضیح کوتاه<textarea data-hero-slide-field="text" data-index="'+i+'" maxlength="400">'+esc(s.text||'')+'</textarea></label><label>لینک مقصد<input data-hero-slide-field="linkUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.linkUrl||'')+'" placeholder="/#products"></label><label>متن دکمه<input data-hero-slide-field="buttonText" data-index="'+i+'" maxlength="40" value="'+esc(s.buttonText||'همین حالا خرید کنید')+'"></label><div class="slide-actions"><button type="button" data-save-slide="'+i+'">ثبت این بنر</button><button type="button" data-slide-up="'+i+'" '+(i===0?'disabled':'')+'>بالا</button><button type="button" data-slide-down="'+i+'" '+(i===config.heroSlides.length-1?'disabled':'')+'>پایین</button><button type="button" data-slide-remove="'+i+'">حذف بنر</button></div></article>').join('')||'<p class="muted">هنوز بنری اضافه نشده است.</p>';
@@ -132,42 +169,6 @@ function preview(){
  updateSelectedPreset();
 }
 async function init(){try{const me=await request('/api/admin/auth/me');if(me.admin?.role!=='owner')throw new Error('فقط مالک فروشگاه اجازه مدیریت ظاهر را دارد.');const data=await request('/api/admin/theme');$('authStatus').textContent='دسترسی مالک تأیید شد.';$('editor').hidden=false;fill(data.draft_config||defaults);const published=data.published_config?.designId||'classic',draft=config.designId||'classic';setMessage(published===draft?'قالب انتخاب‌شده با نسخه منتشرشده هماهنگ است.':'پیش‌نویس با قالب منتشرشده متفاوت است؛ برای اعمال تغییرات، ابتدا ذخیره و سپس انتشار را انتخاب کن.');}catch(e){$('authStatus').textContent=e.message+' برای ادامه از پنل مدیریت وارد شو.';}}
-const appearanceFileFields={logoFile:['لوگو','logoImagePreview'],heroImageFile:['بنر اصلی','heroImagePreview'],backgroundImageFile:['پس‌زمینه','backgroundImagePreview'],promoImageFile:['بنر تبلیغاتی','promoImagePreview']};
-function handleAppearanceFile(input){
- const field=appearanceFileFields[input&&input.id];
- const file=input&&input.files&&input.files[0];
- if(!field||!file)return;
- const [label,previewId]=field;
- const previewImage=$(previewId);
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
-  setMessage('فرمت تصویر '+label+' باید JPG، PNG یا WebP باشد.');
-  input.value='';
-  return;
- }
- if(file.size>5*1024*1024){
-  setMessage('حجم تصویر '+label+' نباید بیشتر از ۵ مگابایت باشد.');
-  input.value='';
-  return;
- }
- if(previewImage){
-  try{
-   if(previewImage.dataset.objectUrl)URL.revokeObjectURL(previewImage.dataset.objectUrl);
-   const objectUrl=URL.createObjectURL(file);
-   previewImage.dataset.objectUrl=objectUrl;
-   previewImage.src=objectUrl;
-   previewImage.hidden=false;
-  }catch(error){
-   setMessage('پیش‌نمایش تصویر '+label+' آماده نشد: '+error.message);
-   return;
-  }
- }
- setMessage('تصویر '+label+' انتخاب شد. پیش‌نمایش آماده است؛ برای بارگذاری و ثبت، دکمه «ثبت '+label+'» را بزن.');
-}
-Object.entries(appearanceFileFields).forEach(([id])=>{
- const input=$(id);
- if(!input)return;
- input.addEventListener('change',()=>handleAppearanceFile(input));
-});
 $('colors').addEventListener('input',e=>{if(e.target.dataset.color){const t=document.querySelector('[data-color-text="'+e.target.dataset.color+'"]');if(t)t.value=e.target.value;}preview();});
 $('colors').addEventListener('change',e=>{if(e.target.dataset.colorText){const c=document.querySelector('[data-color="'+e.target.dataset.colorText+'"]');if(/^#[0-9a-fA-F]{6}$/.test(e.target.value)&&c)c.value=e.target.value;}preview();});
 $('sections').addEventListener('input',e=>{if(e.target.dataset.field){const item=config.sections[Number(e.target.dataset.index)];if(item)item[e.target.dataset.field]=e.target.value;}preview();});
