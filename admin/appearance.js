@@ -66,30 +66,53 @@ async function handleAppearanceFile(input){
   delete input.dataset.uploading;
  }
 }
-function bindAppearanceFileInputs(){
- Object.keys(appearanceFileFields).forEach(id=>{
-  const input=$(id);
-  if(!input||input.dataset.appearanceBound==='true')return;
-  input.dataset.appearanceBound='true';
-  input.addEventListener('click',()=>setMessage('انتخاب‌گر فایل برای '+appearanceFileFields[id][0]+' باز شد؛ پس از انتخاب، نام فایل اینجا نمایش داده می‌شود.'));
-  input.addEventListener('change',()=>{
-   const file=input.files&&input.files.length?input.files[0]:null;
-   if(!file){
-    setMessage('مرورگر فایلی به ورودی '+appearanceFileFields[id][0]+' تحویل نداد. دوباره انتخاب کن.');
-    return;
-   }
-   handleAppearanceFile(input).catch(error=>setMessage('خطا در دریافت فایل '+file.name+': '+(error&&error.message?error.message:'خطای ناشناخته')));
-  });
- });
-}
-bindAppearanceFileInputs();
+document.addEventListener('change',async event=>{
+ const input=event.target;
+ if(!(input instanceof HTMLInputElement)||input.type!=='file')return;
+ const file=input.files&&input.files[0];
+ if(!file)return;
+ if(appearanceFileFields[input.id]){
+  handleAppearanceFile(input).catch(error=>setMessage('خطا در دریافت فایل '+file.name+': '+(error&&error.message?error.message:'خطای ناشناخته')));
+  return;
+ }
+ if(input.matches('[data-hero-slide-file]')){
+  const index=Number(input.dataset.heroSlideFile);
+  if(!Number.isInteger(index)||!config.heroSlides[index])return;
+  input.disabled=true;
+  setMessage('در حال بارگذاری تصویر بنر شماره '+(index+1)+'...');
+  try{
+   const url=await uploadImage(file);
+   config.heroSlides[index].imageUrl=url;
+   renderHeroSlides();
+   preview();
+   setMessage('تصویر بنر شماره '+(index+1)+' بارگذاری شد. برای ثبت تغییرات، دکمه «ثبت این بنر» را بزن.');
+  }catch(error){setMessage('بارگذاری تصویر بنر ناموفق بود: '+error.message);input.disabled=false;}
+  return;
+ }
+ if(input.matches('[data-section-file]')){
+  const index=Number(input.dataset.sectionFile);
+  if(!Number.isInteger(index)||!config.sections[index])return;
+  input.disabled=true;
+  setMessage('در حال بارگذاری تصویر بخش '+(index+1)+'...');
+  try{
+   const url=await uploadImage(file);
+   config.sections[index].imageUrl=url;
+   const field=document.querySelector('[data-field="imageUrl"][data-index="'+index+'"]');
+   if(field)field.value=url;
+   const name=document.querySelector('[data-section-file-name="'+index+'"]');
+   if(name)name.textContent='بارگذاری شد: '+file.name;
+   preview();
+   setMessage('تصویر بخش '+(index+1)+' بارگذاری شد. برای ثبت تغییرات، دکمه «ثبت این بخش» را بزن.');
+  }catch(error){setMessage('بارگذاری تصویر بخش ناموفق بود: '+error.message);input.disabled=false;}
+ }
+});
 function renderHeroSlides(){
  const host=$('heroSlidesEditor');if(!host)return;
- host.innerHTML=config.heroSlides.map((s,i)=>'<article class="hero-slide-admin" data-hero-slide="'+i+'">'+(s.imageUrl?'<img src="'+esc(s.imageUrl)+'" alt="پیش‌نمایش بنر '+(i+1)+'">':'<p>هنوز تصویری انتخاب نشده است.</p>')+'<label class="slide-enabled"><input type="checkbox" data-slide-enabled="'+i+'" '+(s.enabled!==false?'checked':'')+'> نمایش این بنر در سایت</label><label>تصویر باکیفیت بنر<input type="file" accept="image/jpeg,image/png,image/webp" data-hero-slide-file="'+i+'"></label><label>عنوان<input data-hero-slide-field="title" data-index="'+i+'" maxlength="120" value="'+esc(s.title||'')+'"></label><label>توضیح کوتاه<textarea data-hero-slide-field="text" data-index="'+i+'" maxlength="400">'+esc(s.text||'')+'</textarea></label><label>لینک مقصد<input data-hero-slide-field="linkUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.linkUrl||'')+'" placeholder="/#products"></label><label>متن دکمه<input data-hero-slide-field="buttonText" data-index="'+i+'" maxlength="40" value="'+esc(s.buttonText||'همین حالا خرید کنید')+'"></label><div class="slide-actions"><button type="button" data-save-slide="'+i+'">ثبت این بنر</button><button type="button" data-slide-up="'+i+'" '+(i===0?'disabled':'')+'>بالا</button><button type="button" data-slide-down="'+i+'" '+(i===config.heroSlides.length-1?'disabled':'')+'>پایین</button><button type="button" data-slide-remove="'+i+'">حذف بنر</button></div></article>').join('')||'<p class="muted">هنوز بنری اضافه نشده است.</p>';
+ host.innerHTML=config.heroSlides.map((s,i)=>'<article class="hero-slide-admin" data-hero-slide="'+i+'">'+(s.imageUrl?'<img src="'+esc(s.imageUrl)+'" alt="پیش‌نمایش بنر '+(i+1)+'">':'<p>هنوز تصویری انتخاب نشده است.</p>')+'<label class="slide-enabled"><input type="checkbox" data-slide-enabled="'+i+'" '+(s.enabled!==false?'checked':'')+'> نمایش این بنر در سایت</label><label>تصویر باکیفیت بنر<input type="file" accept="image/jpeg,image/png,image/webp" data-hero-slide-file="'+i+'"><small data-hero-slide-file-name="'+i+'">با انتخاب تصویر، بارگذاری خودکار انجام می‌شود.</small></label><label>عنوان<input data-hero-slide-field="title" data-index="'+i+'" maxlength="120" value="'+esc(s.title||'')+'"></label><label>توضیح کوتاه<textarea data-hero-slide-field="text" data-index="'+i+'" maxlength="400">'+esc(s.text||'')+'</textarea></label><label>لینک مقصد<input data-hero-slide-field="linkUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.linkUrl||'')+'" placeholder="/#products"></label><label>متن دکمه<input data-hero-slide-field="buttonText" data-index="'+i+'" maxlength="40" value="'+esc(s.buttonText||'همین حالا خرید کنید')+'"></label><div class="slide-actions"><button type="button" data-save-slide="'+i+'">ثبت این بنر</button><button type="button" data-slide-up="'+i+'" '+(i===0?'disabled':'')+'>بالا</button><button type="button" data-slide-down="'+i+'" '+(i===config.heroSlides.length-1?'disabled':'')+'>پایین</button><button type="button" data-slide-remove="'+i+'">حذف بنر</button></div></article>').join('')||'<p class="muted">هنوز بنری اضافه نشده است.</p>';
 }
 function renderColors(){$('colors').innerHTML=Object.entries(colorLabels).map(([k,label])=>'<label class="theme-field">'+label+'<span class="theme-color"><input data-color-text="'+k+'" value="'+esc(config.colors[k])+'" maxlength="7"><input type="color" data-color="'+k+'" value="'+esc(config.colors[k])+'"></span></label>').join('');}
 function renderSections(){
- $('sections').innerHTML=config.sections.map((s,i)=>'<article class="theme-section-card" data-section="'+i+'"><div class="theme-section-head"><strong>'+labels[s.type]+'</strong><span class="theme-section-toggles"><label><input type="checkbox" data-enabled="'+i+'" '+(s.enabled?'checked':'')+'> کلی</label><label><input type="checkbox" data-desktop="'+i+'" '+(s.desktopEnabled!==false?'checked':'')+'> دسکتاپ</label><label><input type="checkbox" data-mobile="'+i+'" '+(s.mobileEnabled!==false?'checked':'')+'> موبایل</label></span><span><button type="button" data-save-section="'+i+'">ثبت این بخش</button><button type="button" data-up="'+i+'" '+(i===0?'disabled':'')+'>↑</button><button type="button" data-down="'+i+'" '+(i===config.sections.length-1?'disabled':'')+'>↓</button><button type="button" data-remove="'+i+'">حذف</button></span></div><div class="theme-section-fields"><label>عنوان<input data-field="title" data-index="'+i+'" maxlength="100" value="'+esc(s.title)+'"></label><label>متن توضیحی<textarea data-field="text" data-index="'+i+'" maxlength="600" rows="2">'+esc(s.text)+'</textarea></label>'+(s.type==='custom'?'<label>نشانی تصویر<input data-field="imageUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.imageUrl)+'"></label><label>بارگذاری تصویر<input type="file" accept="image/jpeg,image/png,image/webp" data-section-file="'+i+'"></label><label>لینک دکمه<input data-field="linkUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.linkUrl)+'"></label><label>متن دکمه<input data-field="buttonText" data-index="'+i+'" maxlength="40" value="'+esc(s.buttonText||'مشاهده')+'"></label><label>رنگ پس‌زمینه<input data-field="backgroundColor" data-index="'+i+'" maxlength="7" placeholder="#ffffff" value="'+esc(s.backgroundColor||'')+'"></label>':'')+'<label>ترتیب نمایش در موبایل<input type="number" min="0" max="30" data-field="mobileOrder" data-index="'+i+'" value="'+Number(s.mobileOrder??i)+'"></label></div></article>').join('');
+ $('sections').innerHTML=config.sections.map((s,i)=>'<article class="theme-section-card" data-section="'+i+'"><div class="theme-section-head"><strong>'+labels[s.type]+'</strong><span class="theme-section-toggles"><label><input type="checkbox" data-enabled="'+i+'" '+(s.enabled?'checked':'')+'> کلی</label><label><input type="checkbox" data-desktop="'+i+'" '+(s.desktopEnabled!==false?'checked':'')+'> دسکتاپ</label><label><input type="checkbox" data-mobile="'+i+'" '+(s.mobileEnabled!==false?'checked':'')+'> موبایل</label></span><span><button type="button" data-save-section="'+i+'">ثبت این بخش</button><button type="button" data-up="'+i+'" '+(i===0?'disabled':'')+'>↑</button><button type="button" data-down="'+i+'" '+(i===config.sections.length-1?'disabled':'')+'>↓</button><button type="button" data-remove="'+i+'">حذف</button></span></div><div class="theme-section-fields"><label>عنوان<input data-field="title" data-index="'+i+'" maxlength="100" value="'+esc(s.title)+'"></label><label>متن توضیحی<textarea data-field="text" data-index="'+i+'" maxlength="600" rows="2">'+esc(s.text)+'</textarea></label>'+(s.type==='custom'?'<label>نشانی تصویر<input data-field="imageUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.imageUrl)+'"></label><label>بارگذاری تصویر<input type="file" accept="image/jpeg,image/png,image/webp" data-section-file="'+i+'"><small data-section-file-name="'+i+'">با انتخاب تصویر، بارگذاری خودکار انجام می‌شود.</small></label><label>لینک دکمه<input data-field="linkUrl" data-index="'+i+'" maxlength="1000" value="'+esc(s.linkUrl)+'"></label><label>متن دکمه<input data-field="buttonText" data-index="'+i+'" maxlength="40" value="'+esc(s.buttonText||'مشاهده')+'"></label><label>رنگ پس‌زمینه<input data-field="backgroundColor" data-index="'+i+'" maxlength="7" placeholder="#ffffff" value="'+esc(s.backgroundColor||'')+'"></label>':'')+'<label>ترتیب نمایش در موبایل<input type="number" min="0" max="30" data-field="mobileOrder" data-index="'+i+'" value="'+Number(s.mobileOrder??i)+'"></label></div></article>').join('');
 }
 function readForm(){
  config.logoUrl=$('logoUrl').value.trim();config.heroImageUrl=$('heroImageUrl').value.trim();config.backgroundImageUrl=$('backgroundImageUrl').value.trim();config.font=$('font').value;
