@@ -15,9 +15,9 @@
 <section class="preset-library"><div class="preset-heading"><div><h2>گالری قالب‌های لوکس آماده</h2><p class="muted">یکی از شش هویت بصری را انتخاب کن؛ بعد می‌توانی همه جزئیاتش را دستی تغییر بدهی.</p></div><span class="preset-count">۶ طرح ویژه</span></div><div id="luxuryPresets" class="preset-grid"></div></section>
 <section><h2>هویت و رنگ‌های فروشگاه</h2>
 <div class="theme-grid">
-<div class="theme-field">لوگو<input id="logoUrl" maxlength="1000" placeholder="نشانی تصویر HTTPS یا /uploads/..."><input id="logoFile" type="file" accept="image/jpeg,image/png,image/webp"><img id="logoImagePreview" class="appearance-image-preview" alt="پیش‌نمایش لوگو" hidden><button type="button" data-save-part="لوگو">ثبت لوگو</button><small id="logoFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
-<div class="theme-field">نشانی تصویر اصلی بنر<input id="heroImageUrl" maxlength="1000" placeholder="https://... یا /uploads/..."><input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp"><img id="heroImagePreview" class="appearance-image-preview" alt="پیش‌نمایش بنر اصلی" hidden><button type="button" data-save-part="بنر اصلی">ثبت بنر اصلی</button><small id="heroImageFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
-<div class="theme-field">تصویر پس‌زمینه کل سایت<input id="backgroundImageUrl" maxlength="1000" placeholder="نشانی تصویر HTTPS"><input id="backgroundImageFile" type="file" accept="image/jpeg,image/png,image/webp"><img id="backgroundImagePreview" class="appearance-image-preview" alt="پیش‌نمایش پس‌زمینه" hidden><button type="button" data-save-part="پس‌زمینه">ثبت پس‌زمینه</button><small id="backgroundImageFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
+<div class="theme-field">لوگو<input id="logoUrl" maxlength="1000" placeholder="نشانی تصویر HTTPS یا /uploads/..."><input id="logoFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="window.handleAppearanceFile(this)"><img id="logoImagePreview" class="appearance-image-preview" alt="پیش‌نمایش لوگو" hidden><button type="button" data-save-part="لوگو">ثبت لوگو</button><small id="logoFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
+<div class="theme-field">نشانی تصویر اصلی بنر<input id="heroImageUrl" maxlength="1000" placeholder="https://... یا /uploads/..."><input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="window.handleAppearanceFile(this)"><img id="heroImagePreview" class="appearance-image-preview" alt="پیش‌نمایش بنر اصلی" hidden><button type="button" data-save-part="بنر اصلی">ثبت بنر اصلی</button><small id="heroImageFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
+<div class="theme-field">تصویر پس‌زمینه کل سایت<input id="backgroundImageUrl" maxlength="1000" placeholder="نشانی تصویر HTTPS"><input id="backgroundImageFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="window.handleAppearanceFile(this)"><img id="backgroundImagePreview" class="appearance-image-preview" alt="پیش‌نمایش پس‌زمینه" hidden><button type="button" data-save-part="پس‌زمینه">ثبت پس‌زمینه</button><small id="backgroundImageFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
 
 <label class="theme-field">فونت نوشته‌ها<select id="font"><option>Vazirmatn</option><option>Tahoma</option><option>Arial</option><option>Georgia</option></select></label>
 </div>
@@ -37,7 +37,7 @@
 <div class="theme-grid">
 <label class="theme-field">عنوان بنر<input id="promoTitle" maxlength="120"></label>
 <label class="theme-field">متن بنر<input id="promoText" maxlength="600"></label>
-<div class="theme-field">تصویر بنر<input id="promoImageUrl" maxlength="1000" placeholder="نشانی تصویر HTTPS"><input id="promoImageFile" type="file" accept="image/jpeg,image/png,image/webp"><img id="promoImagePreview" class="appearance-image-preview" alt="پیش‌نمایش بنر تبلیغاتی" hidden><button type="button" data-save-part="بنر تبلیغاتی">ثبت بنر تبلیغاتی</button><small id="promoImageFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
+<div class="theme-field">تصویر بنر<input id="promoImageUrl" maxlength="1000" placeholder="نشانی تصویر HTTPS"><input id="promoImageFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="window.handleAppearanceFile(this)"><img id="promoImagePreview" class="appearance-image-preview" alt="پیش‌نمایش بنر تبلیغاتی" hidden><button type="button" data-save-part="بنر تبلیغاتی">ثبت بنر تبلیغاتی</button><small id="promoImageFileName" class="appearance-file-name">هنوز فایلی انتخاب نشده است.</small></div>
 <label class="theme-field">لینک مقصد<input id="promoLinkUrl" maxlength="1000" placeholder="https://..."></label>
 <label class="theme-field">متن دکمه<input id="promoButtonText" maxlength="40"></label>
 </div>
@@ -50,4 +50,4 @@
 <div class="theme-actions"><button id="saveDraft" type="button">ذخیره پیش‌نویس</button><button id="publish" type="button">انتشار در سایت</button><button id="reset" type="button">بازگردانی پیش‌نویس به قالب پایه</button></div>
 <p id="message" class="status" role="status"></p>
 </section>
-</div></main><script src="/admin/appearance.js?v=20261208-appearance-fix-6"></script></body></html>
+</div></main><script src="/admin/appearance.js?v=20261208-appearance-fix-7"></script></body></html>
